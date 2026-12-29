@@ -104,7 +104,7 @@ jobs:
           if [ -d android/build-logs ]; then
             LATEST_LOG=$(ls -1t android/build-logs/*.log 2>/dev/null | head -n 1 || true)
             if [ -n "$LATEST_LOG" ] && [ -f "$LATEST_LOG" ]; then
-              EXCERPT=$(grep -nE '^(e: |FAILURE:|\* What went wrong:|> Task .* FAILED|Caused by:|Execution failed for task)' "$LATEST_LOG" | head -n 25 || true)
+              EXCERPT=$(grep -nE '^(e: |FAILURE:|\* What went wrong:|> Task .* FAILED|Caused by:|Execution failed for task|.*Dependency .* requires|.*is only compatible|.*Lint found|.*tests completed, .* failed)' "$LATEST_LOG" | head -n 30 || true)
               if [ -z "$EXCERPT" ]; then
                 EXCERPT=$(tail -n 30 "$LATEST_LOG" || true)
               fi

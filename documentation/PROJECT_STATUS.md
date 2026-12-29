@@ -27,14 +27,14 @@
 ## Verification Gates & Status (Strict Labels)
 | Gate | Status | Notes |
 | :--- | :--- | :--- |
-| Gate 1 — Environment Discovery | Completed | Local sandbox lacks JDK/SDK/Gradle/push token; live GitHub Actions repo confirmed at `angel1237ik-hash/ONEVIEW-Android` (`main`, commit `b16232f`). |
-| Gate 2 — Dependency & Sync Audit | `Dependency resolution verified` | Genuine Gradle `9.6.0` wrapper verified on GitHub (`gradle-wrapper.jar` SHA-256 `497c8c2a...`). `ksp = "2.3.15"` configured for AGP `9.5.0` built-in Kotlin. |
-| Gate 3 — Native Debug Build (`:app:assembleDebug`) | `Pending` (CI blocked at Step 4 in run `52569061903`) | `android-actions/setup-android@v3` failed before Gradle/KSP started; upgraded to Node 24-native action majors (`setup-android@v4`, etc.) awaiting push. |
-| Gate 4 — Unit Tests (`:app:testDebugUnitTest`) | `Implemented` · `Pending` | 3 JVM test suites skipped in run `52569061903` due to Step 4 failure. |
-| Gate 5 — Android Lint (`:app:lintDebug`) | `Pending` | Skipped in run `52569061903` due to Step 4 failure. |
+| Gate 1 — Environment Discovery | Completed | Local sandbox lacks JDK/SDK/Gradle/push token; live GitHub Actions repo confirmed at `angel1237ik-hash/ONEVIEW-Android` (`main`, commit `bf07105`). |
+| Gate 2 — Dependency & Sync Audit | `Dependency resolution verified` | Verified `minCompileSdk <= 36` AAR metadata across all direct dependencies after pinning `coreKtx = "1.18.0"`, `lifecycle = "2.10.0"`, `navigationCompose = "2.9.8"`. |
+| Gate 3 — Native Debug Build (`:app:assembleDebug`) | `:app:compileDebugKotlin` **PASSED** · APK **Pending** | Run `#52571739273` (`bf07105`) passed SDK 36, wrapper validation, and **Kotlin/KSP/Room compilation (64s, 0 errors)**; `:app:checkDebugAarMetadata` failed on 5 `minCompileSdk=37` AARs (fixed locally, awaiting push). |
+| Gate 4 — Unit Tests (`:app:testDebugUnitTest`) | `Implemented` · `Pending` | Skipped in run `#52571739273` after `:app:assembleDebug` failed. |
+| Gate 5 — Android Lint (`:app:lintDebug`) | `Pending` | Skipped in run `#52571739273` after `:app:assembleDebug` failed. |
 | Gate 6 — Launch & UI Verification | `Static review completed` · `Blocked` | Pending APK install on emulator or physical Android device. |
 | Gate 7 — Real Document & Intent Verification | `Implemented` · `Blocked` | `/test-samples/` prepared for device/emulator testing. |
 | Secondary Web Companion (`/src/`) | `Compiled` (M1.1) | Preserved; browser manual runtime verification `Pending verification`. |
 
 ## Next Action
-Sync the updated `.github/workflows/android-ci.yml` to `angel1237ik-hash/ONEVIEW-Android` so GitHub Actions reruns with `android-actions/setup-android@v4` and Node 24-native actions (plus `::error::` failure-excerpt annotations if any later Gradle/KSP/Kotlin/Lint step fails).
+Sync the updated `android/gradle/libs.versions.toml` and `.github/workflows/android-ci.yml` to `angel1237ik-hash/ONEVIEW-Android` to re-run `assembleDebug`, `testDebugUnitTest`, `lintDebug`, offline manifest check, and `oneview-debug-apk` upload.

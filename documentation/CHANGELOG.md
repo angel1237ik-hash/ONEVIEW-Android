@@ -8,7 +8,9 @@
 - **Static Check:** Verified Kotlin package headers, zero unmatched braces/parens across all `.kt` files, all `@string`/`@color`/`@drawable`/`@mipmap`/`@style` references, and zero `INTERNET` / `MANAGE_EXTERNAL_STORAGE` permissions.
 
 ### Added / Changed
-- Hardened `.github/workflows/android-ci.yml` with `timeout-minutes: 25`, `permissions: contents: read`, Node 24-native action majors (`checkout@v7`, `setup-java@v6`, `setup-android@v4`, `wrapper-validation@v6`, `setup-gradle@v6`, `upload-artifact@v7`) to resolve run `52569061903` Step 4 failure on `angel1237ik-hash/ONEVIEW-Android`, step-by-step log capture (`android/build-logs/*.log`), `::error::` failure-excerpt annotations, APK size/SHA-256 job summary, offline manifest check, and `if: always()` upload of logs, test reports, and lint reports.
+- **CI Run `#52571739273` (`bf07105`) Passed Kotlin/KSP/Room:** SDK 36 setup, wrapper validation, `gradlew projects`, and `:app:compileDebugKotlin` (including Room KSP) all passed with zero errors on `ubuntu-latest`.
+- **`compileSdk = 36` AAR Metadata Alignment:** Fixed the 5 `:app:checkDebugAarMetadata` failures (`minCompileSdk=37`) caught in run `#52571739273` by pinning `coreKtx = "1.18.0"`, `lifecycle = "2.10.0"`, and `navigationCompose = "2.9.8"` in `android/gradle/libs.versions.toml` (all verified directly against Google Maven `aar-metadata.properties`).
+- Hardened `.github/workflows/android-ci.yml` with `timeout-minutes: 25`, `permissions: contents: read`, Node 24-native action majors (`checkout@v7`, `setup-java@v6`, `setup-android@v4`, `wrapper-validation@v6`, `setup-gradle@v6`, `upload-artifact@v7`), step-by-step log capture (`android/build-logs/*.log`), expanded `::error::` failure-excerpt annotations, APK size/SHA-256 job summary, offline manifest check, and `if: always()` upload of logs, test reports, and lint reports.
 - Added `/documentation/NATIVE_BUILD_STATUS.md` and updated `PROJECT_STATUS.md`, `DEPENDENCIES.md`, and `KNOWN_ISSUES.md`.
 
 ## 0.1.2 — Milestone 1.2 Native Build Prep, CI Setup & Stabilization (2026-12-28)
