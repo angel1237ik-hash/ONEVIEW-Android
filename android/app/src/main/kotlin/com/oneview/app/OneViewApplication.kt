@@ -23,6 +23,11 @@ class OneViewApplication : Application() {
     val preferencesStore: PreferencesStore by lazy { PreferencesStore(this) }
     val fileDetector: FileDetector by lazy { FileDetector(contentResolver) }
 
+    override fun onCreate() {
+        super.onCreate()
+        com.oneview.app.core.storage.UriDocumentAccess.clearTempFiles(cacheDir)
+    }
+
     val documentRouter: DocumentRouter by lazy {
         DocumentRouter(
             detector = fileDetector,

@@ -7,6 +7,7 @@ import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.util.LruCache
 import com.oneview.app.core.document.DocumentEngine
 import com.oneview.app.core.document.DocumentSession
 import com.oneview.app.core.model.CapabilityLevel
@@ -25,9 +26,11 @@ import java.io.FileNotFoundException
 /**
  * Real offline PDF engine backed by Android's framework PdfRenderer (API 21+).
  * Preserves original white page colors even when ONEVIEW runs in Dark mode.
+ * Includes a bounded 3-page LRU cache (prev/current/next) for smooth navigation
+ * without accumulating bitmap memory.
  *
- * Future upgrade path: evaluate androidx.pdf PdfViewerFragment for devices with
- * Android S (API 31) SDK Extension Level 13+ for built-in text selection & search.
+ * Note on text search: framework PdfRenderer does not expose text extraction or
+ * search APIs; ONEVIEW honestly reports supportsSearch = false rather than faking it.
  */
 class PdfDocumentEngine(
     private val contentResolver: ContentResolver,
@@ -67,14 +70,15 @@ class PdfDocumentEngine(
                 PdfRenderer(pfd)
             }
 
-            if (renderer.pageCount <= 0) {
+            val count = renderer.pageCount
+            if (count <= 0) {
                 renderer.close()
                 pfd.close()
                 tempFile?.delete()
                 return@withContext LoadResult.Failure(
                     error = DocumentError.CorruptedDocument(
                         userMessage = "This PDF contains no readable pages.",
-                        diagnostic = "PdfRenderer returned pageCount=${renderer.pageCount}"
+                        diagnostic = "PdfRenderer returned pageCount=$count"
                     ),
                     metadata = metadata
                 )
@@ -99,6 +103,22 @@ class PdfDocumentEngine(
             runCatching { pfd?.close() }
             runCatching { tempFile?.delete() }
             LoadResult.Failure(DocumentError.FileNotFound(diagnostic = fnf.message), metadata)
+        } catch (ise: IllegalStateException) {
+            runCatching { renderer?.close() }
+            runCatching { pfd?.close() }
+            runCatching { tempFile?.delete() }
+            val isCacheLimit = ise.message?.contains("temporary cache limit", ignoreCase = true) == true
+            LoadResult.Failure(
+                if (isCacheLimit) {
+                    DocumentError.FileTooLarge(
+                        userMessage = "This PDF exceeds the 100 MB temporary cache limit for unseekable streams. Open it directly from local storage or with another PDF reader.",
+                        diagnostic = ise.message
+                    )
+                } else {
+                    DocumentError.CorruptedDocument(diagnostic = ise.message)
+                },
+                metadata
+            )
         } catch (t: Throwable) {
             runCatching { renderer?.close() }
             runCatching { pfd?.close() }
@@ -116,6 +136,8 @@ class PdfDocumentSession(
 ) : DocumentSession {
 
     private val mutex = Mutex()
+    private val pageCache = object : LruCache<String, Bitmap>(3) {}
+    @Volatile private var closed = false
 
     override val engineId: EngineId = EngineId.PDF_RENDERER
     override val pageCount: Int = renderer.pageCount
@@ -125,20 +147,26 @@ class PdfDocumentSession(
     suspend fun renderPage(pageIndex: Int, targetWidthPx: Int): Result<Bitmap> = withContext(Dispatchers.IO) {
         mutex.withLock {
             runCatching {
+                check(!closed) { "PDF session closed" }
                 val safeIndex = pageIndex.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
+                val clampedWidth = targetWidthPx.coerceIn(320, 1800)
+                val cacheKey = "$safeIndex@$clampedWidth"
+                pageCache.get(cacheKey)?.takeIf { !it.isRecycled }?.let { return@runCatching it }
+
                 renderer.openPage(safeIndex).use { page ->
                     val aspect = (page.height.toFloat() / page.width.toFloat().coerceAtLeast(1f))
                         .coerceIn(0.1f, 10f)
-                    var width = targetWidthPx.coerceIn(320, 2048)
+                    var width = clampedWidth
                     var height = (width * aspect).toInt().coerceAtLeast(1)
-                    if (height > 3200) {
-                        height = 3200
+                    if (height > 2800) {
+                        height = 2800
                         width = (height / aspect).toInt().coerceAtLeast(1)
                     }
                     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                     // Always keep original document appearance on white background
                     bitmap.eraseColor(Color.WHITE)
                     page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    pageCache.put(cacheKey, bitmap)
                     bitmap
                 }
             }
@@ -146,6 +174,8 @@ class PdfDocumentSession(
     }
 
     override fun close() {
+        closed = true
+        runCatching { pageCache.evictAll() }
         runCatching { renderer.close() }
         runCatching { pfd.close() }
         runCatching { tempFile?.delete() }

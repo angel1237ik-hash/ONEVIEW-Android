@@ -138,6 +138,12 @@ sealed interface DocumentError {
         override val diagnostic: String? = null
     ) : DocumentError
 
+    data class EmptyDocument(
+        override val userTitle: String = "Empty file",
+        override val userMessage: String = "This file contains no data (0 bytes).",
+        override val diagnostic: String? = null
+    ) : DocumentError
+
     data object OperationCancelled : DocumentError {
         override val userTitle: String = "Cancelled"
         override val userMessage: String = "Opening was cancelled."

@@ -84,6 +84,13 @@ class MainActivity : ComponentActivity() {
                     @Suppress("DEPRECATION")
                     intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
                 }
+                if (list != null && list.size > 1) {
+                    android.widget.Toast.makeText(
+                        this,
+                        "Opening first of ${list.size} shared files",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
                 list?.firstOrNull() ?: clipUri
             }
             else -> null

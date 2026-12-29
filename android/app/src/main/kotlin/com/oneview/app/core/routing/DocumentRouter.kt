@@ -34,6 +34,15 @@ class DocumentRouter(
             val inspected = detector.inspect(uri)
             metadata = inspected
 
+            if (inspected.sizeBytes == 0L) {
+                return@withContext LoadResult.Failure(
+                    error = DocumentError.EmptyDocument(
+                        diagnostic = "ext=${inspected.extension}, mime=${inspected.detectedMimeType}"
+                    ),
+                    metadata = inspected
+                )
+            }
+
             val engine = engines.firstOrNull { it.canHandle(inspected) }
                 ?: return@withContext LoadResult.Failure(
                     error = DocumentError.UnsupportedFormat(

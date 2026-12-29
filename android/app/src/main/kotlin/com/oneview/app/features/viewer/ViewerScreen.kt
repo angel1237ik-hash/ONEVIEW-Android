@@ -5,6 +5,8 @@ import android.net.Uri
 import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +35,7 @@ import androidx.compose.material.icons.outlined.FitScreen
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.RotateRight
 import androidx.compose.material.icons.outlined.Search
@@ -74,6 +77,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -138,12 +143,14 @@ fun ViewerScreen(
     var passwordAttemptNonce by remember(uri) { mutableIntStateOf(0) }
     var textSizeSp by remember { mutableFloatStateOf(15f) }
     var wordWrap by remember { mutableStateOf(true) }
-    var searchOpen by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
+    var searchOpen by remember(uri) { mutableStateOf(false) }
+    var searchQuery by remember(uri) { mutableStateOf("") }
+    var findNextNonce by remember(uri) { mutableIntStateOf(0) }
     var showRawSource by remember(uri) { mutableStateOf(false) }
     var showCsvAsTable by remember(uri) { mutableStateOf(true) }
-    var epubTocOpen by remember { mutableStateOf(false) }
-    var speakerNotesOpen by remember { mutableStateOf(false) }
+    var epubTocOpen by remember(uri) { mutableStateOf(false) }
+    var speakerNotesOpen by remember(uri) { mutableStateOf(false) }
+    var pageJumpOpen by remember(uri) { mutableStateOf(false) }
 
     LaunchedEffect(uri, passwordAttemptNonce) {
         loadState = LoadResult.Loading
@@ -303,7 +310,16 @@ fun ViewerScreen(
                                 IconButton(enabled = currentPage > 0, onClick = { currentPage-- }) {
                                     Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous page")
                                 }
-                                Text("${currentPage + 1} / ${session.pageCount}", style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    text = "${currentPage + 1} / ${session.pageCount}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier
+                                        .semantics {
+                                            contentDescription = "Page ${currentPage + 1} of ${session.pageCount}. Tap to jump to a page."
+                                        }
+                                        .clickable(enabled = session.pageCount > 1) { pageJumpOpen = true }
+                                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                                )
                                 Row {
                                     IconButton(onClick = {
                                         scale = 1f; offsetX = 0f; offsetY = 0f
@@ -374,10 +390,8 @@ fun ViewerScreen(
                                         Icon(Icons.Outlined.TextIncrease, contentDescription = "Larger text")
                                     }
                                 }
-                                if (showRawSource) {
-                                    IconButton(onClick = { searchOpen = !searchOpen }) {
-                                        Icon(Icons.Outlined.Search, contentDescription = "Search source")
-                                    }
+                                IconButton(onClick = { searchOpen = !searchOpen }) {
+                                    Icon(Icons.Outlined.Search, contentDescription = if (showRawSource) "Search source" else "Find in document")
                                 }
                             }
                         }
@@ -399,8 +413,20 @@ fun ViewerScreen(
                                         Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous chapter")
                                     }
                                 }
-                                Text("Ch ${currentPage + 1} / ${session.pageCount}", style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    text = "Ch ${currentPage + 1} / ${session.pageCount}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier
+                                        .semantics {
+                                            contentDescription = "Chapter ${currentPage + 1} of ${session.pageCount}. Tap to jump to a chapter."
+                                        }
+                                        .clickable(enabled = session.pageCount > 1) { pageJumpOpen = true }
+                                        .padding(horizontal = 10.dp, vertical = 12.dp)
+                                )
                                 Row {
+                                    IconButton(onClick = { searchOpen = !searchOpen }) {
+                                        Icon(Icons.Outlined.Search, contentDescription = "Find in chapter")
+                                    }
                                     IconButton(onClick = { textSizeSp = (textSizeSp - 2f).coerceAtLeast(12f) }) {
                                         Icon(Icons.Outlined.TextDecrease, contentDescription = "Smaller text")
                                     }
@@ -429,7 +455,16 @@ fun ViewerScreen(
                                         IconButton(enabled = currentPage > 0, onClick = { currentPage-- }) {
                                             Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous slide")
                                         }
-                                        Text("Slide ${currentPage + 1} / ${session.pageCount}", style = MaterialTheme.typography.bodyMedium)
+                                        Text(
+                                            text = "Slide ${currentPage + 1} / ${session.pageCount}",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            modifier = Modifier
+                                                .semantics {
+                                                    contentDescription = "Slide ${currentPage + 1} of ${session.pageCount}. Tap to jump to a slide."
+                                                }
+                                                .clickable(enabled = session.pageCount > 1) { pageJumpOpen = true }
+                                                .padding(horizontal = 12.dp, vertical = 12.dp)
+                                        )
                                         Row {
                                             if (!slide?.speakerNotes.isNullOrBlank()) {
                                                 IconButton(onClick = { speakerNotesOpen = true }) {
@@ -464,6 +499,9 @@ fun ViewerScreen(
                                         horizontalArrangement = Arrangement.SpaceEvenly,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
+                                        IconButton(onClick = { searchOpen = !searchOpen }) {
+                                            Icon(Icons.Outlined.Search, contentDescription = "Find in document")
+                                        }
                                         IconButton(onClick = { textSizeSp = (textSizeSp - 2f).coerceAtLeast(12f) }) {
                                             Icon(Icons.Outlined.TextDecrease, contentDescription = "Smaller text")
                                         }
@@ -608,12 +646,25 @@ fun ViewerScreen(
                                         .fillMaxSize()
                                         .padding(12.dp)
                                         .pointerInput(Unit) {
+                                            detectTapGestures(
+                                                onDoubleTap = {
+                                                    if (scale > 1.1f) {
+                                                        scale = 1f; offsetX = 0f; offsetY = 0f
+                                                    } else {
+                                                        scale = 2.25f
+                                                    }
+                                                }
+                                            )
+                                        }
+                                        .pointerInput(Unit) {
                                             detectTransformGestures { _, pan, zoom, _ ->
                                                 val newScale = (scale * zoom).coerceIn(1f, 3.5f)
                                                 scale = newScale
                                                 if (newScale > 1f) {
-                                                    offsetX += pan.x
-                                                    offsetY += pan.y
+                                                    val maxPanX = (size.width * (newScale - 1f)) / 2f
+                                                    val maxPanY = (size.height * (newScale - 1f)) / 2f
+                                                    offsetX = (offsetX + pan.x).coerceIn(-maxPanX, maxPanX)
+                                                    offsetY = (offsetY + pan.y).coerceIn(-maxPanY, maxPanY)
                                                 } else {
                                                     offsetX = 0f; offsetY = 0f
                                                 }
@@ -747,30 +798,103 @@ fun ViewerScreen(
                                     )
                                 }
                             } else {
+                                if (searchOpen && !immersive) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        OutlinedTextField(
+                                            value = searchQuery,
+                                            onValueChange = { searchQuery = it },
+                                            singleLine = true,
+                                            placeholder = { Text("Find in document...") },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        IconButton(enabled = searchQuery.isNotBlank(), onClick = { findNextNonce++ }) {
+                                            Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Next match")
+                                        }
+                                    }
+                                }
                                 val html = remember(session, isDarkTheme, textSizeSp) {
                                     session.buildDisplayHtml(isDarkTheme = isDarkTheme, fontSizePx = textSizeSp.toInt())
                                 }
-                                SandboxedOfflineWebView(html = html)
+                                SandboxedOfflineWebView(
+                                    html = html,
+                                    findQuery = if (searchOpen) searchQuery else "",
+                                    findNextNonce = findNextNonce
+                                )
                             }
                         }
                     }
                     is EpubDocumentSession -> {
-                        val html = remember(session, currentPage, isDarkTheme, textSizeSp) {
-                            session.renderChapterHtml(
-                                chapterIndex = currentPage,
-                                isDarkTheme = isDarkTheme,
-                                fontSizePx = textSizeSp.toInt()
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            if (searchOpen && !immersive) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OutlinedTextField(
+                                        value = searchQuery,
+                                        onValueChange = { searchQuery = it },
+                                        singleLine = true,
+                                        placeholder = { Text("Find in chapter...") },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(enabled = searchQuery.isNotBlank(), onClick = { findNextNonce++ }) {
+                                        Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Next match")
+                                    }
+                                }
+                            }
+                            val html = remember(session, currentPage, isDarkTheme, textSizeSp) {
+                                session.renderChapterHtml(
+                                    chapterIndex = currentPage,
+                                    isDarkTheme = isDarkTheme,
+                                    fontSizePx = textSizeSp.toInt()
+                                )
+                            }
+                            SandboxedOfflineWebView(
+                                html = html,
+                                findQuery = if (searchOpen) searchQuery else "",
+                                findNextNonce = findNextNonce
                             )
                         }
-                        SandboxedOfflineWebView(html = html)
                     }
                     is OfficeDocumentSession -> {
                         when (val doc = session.document) {
                             is ParsedOfficeDocument.RichHtml -> {
-                                val html = remember(session, isDarkTheme, textSizeSp) {
-                                    session.renderHtmlDocument(isDarkTheme = isDarkTheme, fontSizePx = textSizeSp.toInt())
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    if (searchOpen && !immersive) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            OutlinedTextField(
+                                                value = searchQuery,
+                                                onValueChange = { searchQuery = it },
+                                                singleLine = true,
+                                                placeholder = { Text("Find in document...") },
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            IconButton(enabled = searchQuery.isNotBlank(), onClick = { findNextNonce++ }) {
+                                                Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Next match")
+                                            }
+                                        }
+                                    }
+                                    val html = remember(session, isDarkTheme, textSizeSp) {
+                                        session.renderHtmlDocument(isDarkTheme = isDarkTheme, fontSizePx = textSizeSp.toInt())
+                                    }
+                                    SandboxedOfflineWebView(
+                                        html = html,
+                                        findQuery = if (searchOpen) searchQuery else "",
+                                        findNextNonce = findNextNonce
+                                    )
                                 }
-                                SandboxedOfflineWebView(html = html)
                             }
                             is ParsedOfficeDocument.Workbook -> {
                                 SpreadsheetTableView(
@@ -811,12 +935,25 @@ fun ViewerScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .pointerInput(Unit) {
+                                    detectTapGestures(
+                                        onDoubleTap = {
+                                            if (scale > 1.1f) {
+                                                scale = 1f; offsetX = 0f; offsetY = 0f
+                                            } else {
+                                                scale = 2.25f
+                                            }
+                                        }
+                                    )
+                                }
+                                .pointerInput(Unit) {
                                     detectTransformGestures { _, pan, zoom, _ ->
                                         val newScale = (scale * zoom).coerceIn(1f, 4f)
                                         scale = newScale
                                         if (newScale > 1f) {
-                                            offsetX += pan.x
-                                            offsetY += pan.y
+                                            val maxPanX = (size.width * (newScale - 1f)) / 2f
+                                            val maxPanY = (size.height * (newScale - 1f)) / 2f
+                                            offsetX = (offsetX + pan.x).coerceIn(-maxPanX, maxPanX)
+                                            offsetY = (offsetY + pan.y).coerceIn(-maxPanY, maxPanY)
                                         } else {
                                             offsetX = 0f; offsetY = 0f
                                         }
@@ -884,6 +1021,26 @@ fun ViewerScreen(
         }
     }
 
+    if (pageJumpOpen) {
+        val session = activeSession
+        val jumpLabel = when (session) {
+            is PdfDocumentSession -> "page"
+            is EpubDocumentSession -> "chapter"
+            is OfficeDocumentSession -> "slide"
+            else -> "page"
+        }
+        val total = session?.pageCount ?: 1
+        if (total > 1) {
+            PageJumpDialog(
+                label = jumpLabel,
+                currentPageOneBased = currentPage + 1,
+                totalPages = total,
+                onJumpToZeroBased = { target -> currentPage = target },
+                onDismiss = { pageJumpOpen = false }
+            )
+        }
+    }
+
     if (detailsOpen) {
         AlertDialog(
             onDismissRequest = { detailsOpen = false },
@@ -894,7 +1051,16 @@ fun ViewerScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Name: ${metadata?.displayName ?: title}", style = MaterialTheme.typography.bodySmall)
-                    Text("MIME: ${metadata?.detectedMimeType ?: "Unknown"}", style = MaterialTheme.typography.bodySmall)
+                    metadata?.sizeBytes?.let { sz ->
+                        Text(
+                            "Size: ${com.oneview.app.core.io.SafeZipReader.formatBytes(sz)}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    metadata?.declaredMimeType?.let { decl ->
+                        Text("Declared MIME: $decl", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text("Detected MIME: ${metadata?.detectedMimeType ?: "Unknown"}", style = MaterialTheme.typography.bodySmall)
                     Text("Signature: ${metadata?.signatureLabel ?: "Unknown"}", style = MaterialTheme.typography.bodySmall)
                     Text("Capability: ${metadata?.capabilityLevel?.label ?: "Level 0"}", style = MaterialTheme.typography.bodySmall)
                     metadata?.format?.knownLimitations?.takeIf { it.isNotBlank() }?.let { note ->

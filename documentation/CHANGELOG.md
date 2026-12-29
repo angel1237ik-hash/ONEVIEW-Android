@@ -1,6 +1,24 @@
 # ONEVIEW — Changelog
 
-## 0.2.0 — Milestone 2 Offline Document Engines (2026-12-29, Pending CI Verification)
+## 0.3.0 — Milestone 3 Real-World Reliability & Compatibility (2026-12-29, Pending CI)
+### Fixed
+- **In-App File Picker (`OneViewNavHost.kt`):** Added all missing DOCX/DOCM/DOTX, XLSX/XLSM/XLTX, PPTX/PPTM/PPSX, ODT, ODS, ODP, EPUB, HTML/XHTML, SVG, RTF, ZIP, CBZ, JAR, TAR, GZ, and TGZ MIME types so users can open every supported format from inside ONEVIEW.
+- **PDF Reliability & Caching (`PdfDocumentEngine.kt`):** Fixed `renderer.pageCount` logged after `close()`, added `FileTooLarge` handling on unseekable 100 MB cache limit, and added a bounded 3-page LRU bitmap cache with clean disposal.
+- **WebView Leak & CBZ OOM Prevention (`RichViewerComponents.kt`):** Destroyed native `WebView` on `DisposableEffect`, replaced `html.hashCode()` tag check with exact string tracking, added power-of-2 `decodeSampledBitmap` downsampling for CBZ/ZIP image previews, and made archive entry loading cancellable.
+- **Archive & Empty-File Edge Cases (`SafeZipReader.kt`, `ArchiveDocumentEngine.kt`, `DocumentRouter.kt`, `DocumentModels.kt`):** Added standalone `.gz` vs `.tar.gz` auto-detection + bounded `.gz` text preview, `PK` header validation so corrupt/empty ZIPs fail honestly, encrypted ZIP detection, safe TAR truncation, and `DocumentError.EmptyDocument` for 0-byte files.
+- **External Provider Hardening (`FilenameHelper.kt`, `FileDetector.kt`, `MainActivity.kt`, `AndroidManifest.xml`, `FormatRegistry.kt`):** Looped header sniffing for slow cloud providers, URL-decoded/sanitized filenames, dotfile extension guard, `Toast` notice for `ACTION_SEND_MULTIPLE`, and aligned OOXML macro/template, `comicbook+zip`, `text/x-markdown`, and JAR MIME filters (zero network/storage permissions).
+- **Startup Cache Hygiene (`OneViewApplication.kt`):** Cleans orphaned `viewer_tmp/` files on startup.
+
+### Added
+- **Offline Find-in-Document Search (`RichViewerComponents.kt`, `ViewerScreen.kt`):** Added 100% offline `WebView.findAllAsync` / `findNext` search (with JS disabled) for EPUB chapters, DOCX/ODT, HTML, Markdown, and RTF.
+- **Navigation, Zoom & Accessibility (`ViewerScreen.kt`):** Tap-to-jump `PageJumpDialog` (48dp touch targets & TalkBack labels), double-tap zoom + clamped pan bounds on PDF/images, per-URI search/dialog state reset, and enriched File Details dialog.
+- **Real Fixture Suite & Integration Tests:** Generated 30 genuine binary/text fixtures in `android/app/src/test/resources/fixtures/` (27 mirrored in `/test-samples/`), added `RealFixturesIntegrationTest.kt` and `FilenameAndEdgeCaseTest.kt` (9 test classes total), and added `/documentation/LEGACY_FORMATS_INVESTIGATION.md`.
+
+### Pending / Not Tested
+- Milestone 3 compilation, 9-class unit test suite, lint, and APK rebuild are **pending GitHub sync & Actions CI**.
+- Physical Android device/emulator testing remains **blocked** without a device/emulator.
+
+## 0.2.0 — Milestone 2 Offline Document Engines (2026-12-29, Verified CI `#52578821764`)
 ### Added (Pure Kotlin — Zero New External Dependencies)
 - **Safe Offline Parsing Layer (`SafeZipReader.kt`, `SafeXmlParser.kt`):** Added safe archive path confinement, streaming byte/entry caps, POSIX/USTAR TAR & GZIP-TAR listing, entity-safe DOM XML parsing (JVM & Android ART compatible), and namespace-safe relationship attribute lookup (`attrRel`).
 - **Office & OpenDocument (`OfficeParsers.kt`, `OfficeDocumentEngine.kt`):** Basic offline Level 1 views for **DOCX/DOCM/DOTX**, **XLSX/XLSM/XLTX** (multi-sheet tabs, shared/inline strings, booleans, cached formula values, row filtering), **PPTX/PPTM/PPSX** (paged slides, tables, embedded images, speaker notes), **ODT**, **ODS** (safe repeat caps), and **ODP**. Encrypted Office containers return an honest password-required message.
@@ -12,12 +30,13 @@
 - **JVM Unit Tests:** Added `SafeZipAndXmlTest.kt`, `StructuredParsersTest.kt`, `EpubParserTest.kt`, and `OfficeParsersTest.kt`, and updated `FormatRegistryTest.kt` and `SignatureSnifferTest.kt`.
 
 ### Fixed
-- **Pre-CI Static Audit (`StructuredParsersTest.kt`):** Caught and fixed a Kotlin raw-string triple-quote terminator collision on line 40 (`"Said ""hi"""`) before pushing to CI.
+- **CI Run `#52578251669` Fixes (`SafeXmlParser.kt`, `RichWebDocumentEngine.kt`):** Replaced `XMLConstants.ACCESS_EXTERNAL_DTD` / `ACCESS_EXTERNAL_SCHEMA` (missing from Android SDK stubs) with standard JAXP URI strings inside `runCatching`, and replaced `Regex.replaceFirst` lambda with `find()` + `replaceRange()`.
+- **Pre-CI Static Audit (`StructuredParsersTest.kt`):** Caught and fixed a Kotlin raw-string triple-quote terminator collision on line 40 (`"Said ""hi"""`).
 - **OOXML Attribute Collision (`OfficeParsers.kt`, `SafeXmlParser.kt`):** Fixed `<p:sldId id="256" r:id="rId1"/>` relationship lookup using `attrRel`.
 
-### Still Level 0 / Pending
-- Legacy binary Office (`.doc`, `.dot`, `.xls`, `.xlt`, `.xlsb`, `.ppt`, `.pps`), `.odg`/`.odf`, and `.rar`/`.7z` remain honestly unsupported (Level 0).
-- Milestone 2 compilation, unit tests, lint, and rebuilt APK are **pending GitHub Actions sync & CI run** on `angel1237ik-hash/ONEVIEW-Android`. Device/emulator testing remains blocked without a physical device or emulator.
+### Verified CI & Remaining Limits
+- **GitHub Actions Run `#52578821764` (`bf557647d1`):** Passed `compileDebugKotlin` (32s), `assembleDebug` (18s), `testDebugUnitTest` (4s), `lintDebug` (44s), and offline manifest invariant; uploaded **`oneview-debug-apk` (19.3 MB)** and **`oneview-android-reports` (79.1 KB)**.
+- Legacy binary Office (`.doc`, `.dot`, `.xls`, `.xlt`, `.xlsb`, `.ppt`, `.pps`), `.odg`/`.odf`, and `.rar`/`.7z` remain honestly unsupported (Level 0). Device/emulator runtime testing remains blocked without a physical device or emulator.
 
 ## 0.1.3 — Milestone 1.3 Wrapper Generation, KSP Audit & CI Hardening (2026-12-29)
 ### Fixed / Verified

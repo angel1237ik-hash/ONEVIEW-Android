@@ -16,8 +16,14 @@ import java.io.InputStream
 class FileDetector(private val contentResolver: ContentResolver) {
 
     fun inspect(uri: Uri): DocumentMetadata {
-        val declaredMime = runCatching { contentResolver.getType(uri) }.getOrNull()
-        var displayName = uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { null } ?: "Document"
+        val declaredMime = runCatching { contentResolver.getType(uri) }
+            .getOrNull()
+            ?.substringBefore(';')
+            ?.trim()
+            ?.lowercase()
+            ?.takeIf { it.isNotEmpty() }
+
+        var rawDisplayName: String? = null
         var sizeBytes: Long? = null
 
         runCatching {
@@ -32,19 +38,31 @@ class FileDetector(private val contentResolver: ContentResolver) {
                     val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                     val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
                     if (nameIdx != -1) {
-                        cursor.getString(nameIdx)?.takeIf { it.isNotBlank() }?.let { displayName = it }
+                        rawDisplayName = cursor.getString(nameIdx)
                     }
                     if (sizeIdx != -1 && !cursor.isNull(sizeIdx)) {
-                        sizeBytes = cursor.getLong(sizeIdx)
+                        val s = cursor.getLong(sizeIdx)
+                        if (s >= 0L) sizeBytes = s
                     }
                 }
             }
         }
 
-        val extension = displayName.substringAfterLast('.', missingDelimiterValue = "").lowercase()
+        val displayName = FilenameHelper.sanitizeDisplayName(rawDisplayName, uri.lastPathSegment)
+        val extension = FilenameHelper.extractExtension(displayName)
         val header = readHeaderBytes(uri, maxBytes = 256)
         val sniffed = SignatureSniffer.sniff(header)
         val resolvedFormat = SignatureSniffer.resolveFormat(extension, declaredMime, sniffed)
+
+        // If ContentProvider didn't report a size and header stream returned 0 bytes, check access
+        if (sizeBytes == null && header.isEmpty()) {
+            val readable = runCatching {
+                contentResolver.openInputStream(uri)?.use { it.read() }
+            }.getOrNull()
+            if (readable == -1) {
+                sizeBytes = 0L
+            }
+        }
 
         return DocumentMetadata(
             uriString = uri.toString(),
@@ -55,7 +73,7 @@ class FileDetector(private val contentResolver: ContentResolver) {
                 ?: declaredMime
                 ?: resolvedFormat?.mimeTypes?.firstOrNull()
                 ?: "application/octet-stream",
-            signatureLabel = sniffed?.label ?: "No binary signature match",
+            signatureLabel = if (sizeBytes == 0L) "Empty (0 bytes)" else sniffed?.label ?: "No binary signature match",
             sizeBytes = sizeBytes,
             lastModifiedMillis = null,
             isReadOnly = true,
@@ -66,12 +84,21 @@ class FileDetector(private val contentResolver: ContentResolver) {
         )
     }
 
+    /**
+     * Loops until [maxBytes] are read or EOF is reached so slow/cloud ContentProviders
+     * that return partial first reads do not break magic-byte sniffing.
+     */
     private fun readHeaderBytes(uri: Uri, maxBytes: Int): ByteArray {
         return runCatching {
             contentResolver.openInputStream(uri)?.use { input: InputStream ->
                 val buf = ByteArray(maxBytes)
-                val read = input.read(buf)
-                if (read > 0) buf.copyOf(read) else ByteArray(0)
+                var offset = 0
+                while (offset < maxBytes) {
+                    val read = input.read(buf, offset, maxBytes - offset)
+                    if (read <= 0) break
+                    offset += read
+                }
+                if (offset > 0) buf.copyOf(offset) else ByteArray(0)
             } ?: ByteArray(0)
         }.getOrDefault(ByteArray(0))
     }

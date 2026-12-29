@@ -117,11 +117,25 @@ object SafeZipReader {
         maxEntries: Int = DEFAULT_MAX_ENTRIES,
         formatLabel: String = "ZIP Archive"
     ): ArchiveListing {
+        val buffered = if (input.markSupported()) input else input.buffered()
+        buffered.mark(4)
+        val sig = ByteArray(4)
+        val sigRead = readFully(buffered, sig, 4)
+        buffered.reset()
+        val isZipSig = sigRead >= 4 &&
+            sig[0] == 0x50.toByte() && sig[1] == 0x4B.toByte() &&
+            ((sig[2] == 0x03.toByte() && sig[3] == 0x04.toByte()) ||
+                (sig[2] == 0x05.toByte() && sig[3] == 0x06.toByte()) ||
+                (sig[2] == 0x07.toByte() && sig[3] == 0x08.toByte()))
+        if (!isZipSig) {
+            throw java.util.zip.ZipException("Invalid or corrupted ZIP header")
+        }
+
         val entries = mutableListOf<ArchiveEntryInfo>()
         var totalUncompressed = 0L
         var truncated = false
 
-        ZipInputStream(input).use { zis ->
+        ZipInputStream(buffered).use { zis ->
             while (true) {
                 val entry = zis.nextEntry ?: break
                 val safeName = sanitizeEntryPath(entry.name)
@@ -304,7 +318,10 @@ object SafeZipReader {
 
                 // Skip payload padded to 512-byte boundary
                 val paddedSize = ((size + 511L) / 512L) * 512L
-                skipExactBounded(s, paddedSize, DEFAULT_MAX_TOTAL_BYTES * 8)
+                if (!skipExactBounded(s, paddedSize, DEFAULT_MAX_TOTAL_BYTES * 8)) {
+                    truncated = true
+                    break
+                }
             }
         }
 
@@ -314,6 +331,83 @@ object SafeZipReader {
             isTruncated = truncated,
             formatLabel = if (gzipCompressed) "GZIP TAR Archive" else "TAR Archive"
         )
+    }
+
+    /**
+     * Inspects a GZIP stream and automatically distinguishes between a compressed
+     * TAR archive (.tar.gz / .tgz) and a standalone compressed file (e.g. notes.txt.gz).
+     */
+    fun listGzipAuto(
+        input: InputStream,
+        displayName: String,
+        maxEntries: Int = DEFAULT_MAX_ENTRIES
+    ): ArchiveListing {
+        val gzipStream = GZIPInputStream(input).buffered()
+        gzipStream.use { gs ->
+            gs.mark(512)
+            val header = ByteArray(512)
+            val read = readFully(gs, header, 512)
+            val looksLikeTar = read == 512 && isProbableTarHeader(header)
+            gs.reset()
+            if (looksLikeTar) {
+                return listTar(gs, gzipCompressed = false, maxEntries = maxEntries)
+                    .copy(formatLabel = "GZIP TAR Archive")
+            }
+            val innerName = displayName
+                .trim()
+                .removeSuffix(".gz")
+                .removeSuffix(".GZ")
+                .ifBlank { "decompressed.bin" }
+            val safeInner = runCatching { sanitizeEntryPath(innerName) }.getOrDefault("decompressed.bin")
+            return ArchiveListing(
+                entries = listOf(
+                    ArchiveEntryInfo(
+                        name = safeInner,
+                        displayName = safeInner.substringAfterLast('/'),
+                        directory = "",
+                        isDirectory = false,
+                        compressedSize = 0L,
+                        uncompressedSize = 0L
+                    )
+                ),
+                totalUncompressedBytes = 0L,
+                isTruncated = false,
+                formatLabel = "GZIP File"
+            )
+        }
+    }
+
+    fun readGzipPreviewBytes(input: InputStream, maxBytes: Long = 512L * 1024L): ByteArray {
+        GZIPInputStream(input).use { gs ->
+            val out = ByteArrayOutputStream()
+            val buf = ByteArray(8 * 1024)
+            var total = 0L
+            while (total < maxBytes) {
+                val toRead = minOf(buf.size.toLong(), maxBytes - total).toInt()
+                val n = gs.read(buf, 0, toRead)
+                if (n <= 0) break
+                out.write(buf, 0, n)
+                total += n
+            }
+            return out.toByteArray()
+        }
+    }
+
+    private fun isProbableTarHeader(header: ByteArray): Boolean {
+        if (header.size < 512) return false
+        val magic = String(header, 257, 5, Charsets.US_ASCII)
+        if (magic == "ustar") return true
+        val name = extractNullTerminatedAscii(header, 0, 100)
+        val sizeStr = extractNullTerminatedAscii(header, 124, 12).trim()
+        val chksumStr = extractNullTerminatedAscii(header, 148, 8).trim()
+        val parsedSize = sizeStr.toLongOrNull(8)
+        val parsedChk = chksumStr.toLongOrNull(8)
+        if (name.isEmpty() || parsedSize == null || parsedChk == null) return false
+        var sum = 0L
+        for (i in 0 until 512) {
+            sum += if (i in 148..155) 32L else (header[i].toInt() and 0xFF).toLong()
+        }
+        return sum == parsedChk
     }
 
     private fun readFully(input: InputStream, buf: ByteArray, length: Int): Int {
@@ -326,8 +420,9 @@ object SafeZipReader {
         return offset
     }
 
-    private fun skipExactBounded(input: InputStream, bytes: Long, maxSkip: Long) {
-        var remaining = bytes.coerceAtMost(maxSkip)
+    private fun skipExactBounded(input: InputStream, bytes: Long, maxSkip: Long): Boolean {
+        if (bytes > maxSkip) return false
+        var remaining = bytes
         val scratch = ByteArray(4096)
         while (remaining > 0) {
             val toRead = minOf(remaining, scratch.size.toLong()).toInt()
@@ -335,6 +430,7 @@ object SafeZipReader {
             if (n <= 0) break
             remaining -= n
         }
+        return remaining == 0L
     }
 
     private fun extractNullTerminatedAscii(buf: ByteArray, offset: Int, len: Int): String {

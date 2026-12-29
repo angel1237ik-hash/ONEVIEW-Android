@@ -1,6 +1,7 @@
 package com.oneview.app.features.viewer
 
 import android.annotation.SuppressLint
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -26,6 +27,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
@@ -43,6 +46,8 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,8 +57,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,83 +77,140 @@ import com.oneview.app.engines.archive.ArchivePreviewContent
 import com.oneview.app.engines.epub.EpubTocItem
 import com.oneview.app.engines.office.OfficeParsers
 import com.oneview.app.engines.structured.ParsedTableData
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.io.ByteArrayInputStream
+
+/**
+ * Decodes an image byte array with power-of-2 downsampling so large photos
+ * inside CBZ/ZIP archives never exhaust Android heap memory.
+ */
+private fun decodeSampledBitmap(bytes: ByteArray, maxDimPx: Int = 1600): Bitmap? {
+    return runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+        var sampleSize = 1
+        var halfW = bounds.outWidth / 2
+        var halfH = bounds.outHeight / 2
+        while (halfW / sampleSize >= maxDimPx || halfH / sampleSize >= maxDimPx) {
+            sampleSize *= 2
+        }
+
+        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
+    }.getOrNull()
+}
 
 /**
  * Fully sandboxed offline WebView used strictly for local sanitized HTML, SVG,
  * Markdown, RTF, EPUB chapters, DOCX/ODT bodies, and PPTX/ODP slides.
  *
- * Security invariants enforced:
- * - JavaScript disabled (blocks XSS & arbitrary script execution)
+ * Reliability & security invariants enforced:
+ * - JavaScript disabled (blocks active scripts)
  * - Network loads & network images blocked
  * - File/content URI access disabled
  * - All navigation/resource requests outside in-memory data: URIs rejected
+ * - Native WebView instance destroyed on disposal to prevent memory leaks
+ * - Supports 100% offline find-in-page search via WebView.findAllAsync
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun SandboxedOfflineWebView(
     html: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    findQuery: String = "",
+    findNextNonce: Int = 0
 ) {
-    AndroidView(
-        modifier = modifier.fillMaxSize(),
-        factory = { ctx ->
-            WebView(ctx).apply {
-                settings.javaScriptEnabled = false
-                settings.allowFileAccess = false
-                settings.allowContentAccess = false
-                @Suppress("DEPRECATION")
-                settings.allowFileAccessFromFileURLs = false
-                @Suppress("DEPRECATION")
-                settings.allowUniversalAccessFromFileURLs = false
-                settings.blockNetworkLoads = true
-                settings.blockNetworkImage = true
-                settings.domStorageEnabled = false
-                @Suppress("DEPRECATION")
-                settings.databaseEnabled = false
-                settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                settings.setSupportZoom(true)
-                settings.builtInZoomControls = true
-                settings.displayZoomControls = false
-                settings.useWideViewPort = true
-                settings.loadWithOverviewMode = true
-                settings.cacheMode = WebSettings.LOAD_NO_CACHE
-                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+    val context = LocalContext.current
+    val lastLoadedHtml = remember { arrayOf<String?>(null) }
 
-                webViewClient = object : WebViewClient() {
-                    override fun shouldOverrideUrlLoading(
-                        view: WebView?,
-                        request: WebResourceRequest?
-                    ): Boolean = true
+    val webView = remember(context) {
+        WebView(context).apply {
+            settings.javaScriptEnabled = false
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            @Suppress("DEPRECATION")
+            settings.allowFileAccessFromFileURLs = false
+            @Suppress("DEPRECATION")
+            settings.allowUniversalAccessFromFileURLs = false
+            settings.blockNetworkLoads = true
+            settings.blockNetworkImage = true
+            settings.domStorageEnabled = false
+            @Suppress("DEPRECATION")
+            settings.databaseEnabled = false
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            settings.setSupportZoom(true)
+            settings.builtInZoomControls = true
+            settings.displayZoomControls = false
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
+            settings.cacheMode = WebSettings.LOAD_NO_CACHE
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
 
-                    override fun shouldInterceptRequest(
-                        view: WebView?,
-                        request: WebResourceRequest?
-                    ): WebResourceResponse? {
-                        val scheme = request?.url?.scheme?.lowercase()
-                        return if (scheme == "data") {
-                            null
-                        } else {
-                            WebResourceResponse(
-                                "text/plain",
-                                "utf-8",
-                                403,
-                                "Blocked",
-                                emptyMap(),
-                                ByteArrayInputStream(ByteArray(0))
-                            )
-                        }
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): Boolean = true
+
+                override fun shouldInterceptRequest(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): WebResourceResponse? {
+                    val scheme = request?.url?.scheme?.lowercase()
+                    return if (scheme == "data") {
+                        null
+                    } else {
+                        WebResourceResponse(
+                            "text/plain",
+                            "utf-8",
+                            403,
+                            "Blocked",
+                            emptyMap(),
+                            ByteArrayInputStream(ByteArray(0))
+                        )
                     }
                 }
             }
-        },
-        update = { webView ->
-            val currentTag = webView.tag as? Int
-            val nextTag = html.hashCode()
-            if (currentTag != nextTag) {
-                webView.tag = nextTag
-                webView.loadDataWithBaseURL(
+        }
+    }
+
+    DisposableEffect(webView) {
+        onDispose {
+            runCatching {
+                webView.stopLoading()
+                webView.clearMatches()
+                webView.loadUrl("about:blank")
+                webView.clearHistory()
+                webView.removeAllViews()
+                webView.destroy()
+            }
+        }
+    }
+
+    LaunchedEffect(webView, findQuery) {
+        if (findQuery.isBlank()) {
+            webView.clearMatches()
+        } else {
+            webView.findAllAsync(findQuery)
+        }
+    }
+
+    LaunchedEffect(webView, findNextNonce) {
+        if (findNextNonce > 0 && findQuery.isNotBlank()) {
+            webView.findNext(true)
+        }
+    }
+
+    AndroidView(
+        modifier = modifier.fillMaxSize(),
+        factory = { webView },
+        update = { view ->
+            if (lastLoadedHtml[0] != html) {
+                lastLoadedHtml[0] = html
+                view.loadDataWithBaseURL(
                     null,
                     html,
                     "text/html",
@@ -246,11 +314,11 @@ fun SpreadsheetTableView(
                 .fillMaxSize()
                 .horizontalScroll(hScroll)
         ) {
-            // Sticky Column Letter Header
             Row(
                 modifier = Modifier
                     .background(extra.elevatedSurface)
                     .padding(vertical = 8.dp)
+                    .semantics { heading() }
             ) {
                 Text(
                     text = "#",
@@ -315,7 +383,8 @@ fun SpreadsheetTableView(
 
 /**
  * Safe streaming archive browser for ZIP, CBZ, JAR, TAR, GZ, and TGZ.
- * Supports search filtering and in-memory preview for text/image entries inside ZIP/CBZ.
+ * Supports search filtering, cancellable loading, and sampled in-memory preview
+ * for text/image entries without extracting to disk.
  */
 @Composable
 fun ArchiveBrowserView(
@@ -328,6 +397,7 @@ fun ArchiveBrowserView(
     val extra = LocalOneViewColors.current
     val scope = rememberCoroutineScope()
     var preview by remember { mutableStateOf<ArchivePreviewContent?>(null) }
+    var previewJob by remember { mutableStateOf<Job?>(null) }
     var previewLoading by remember { mutableStateOf(false) }
 
     val filtered = remember(session.listing.entries, searchQuery) {
@@ -344,15 +414,17 @@ fun ArchiveBrowserView(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    "${session.listing.formatLabel} · ${session.listing.entries.size} entries",
+                    "${session.listing.formatLabel} · ${session.listing.entries.size} entr${if (session.listing.entries.size == 1) "y" else "ies"}",
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium
                 )
-                Text(
-                    SafeZipReader.formatBytes(session.listing.totalUncompressedBytes),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = extra.secondaryText
-                )
+                if (session.listing.totalUncompressedBytes > 0L) {
+                    Text(
+                        SafeZipReader.formatBytes(session.listing.totalUncompressedBytes),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = extra.secondaryText
+                    )
+                }
             }
         }
 
@@ -380,6 +452,17 @@ fun ArchiveBrowserView(
             )
         }
 
+        if (filtered.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    text = if (searchQuery.isBlank()) "This archive contains no files." else "No matching entries.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = extra.secondaryText
+                )
+            }
+            return@Column
+        }
+
         LazyColumn(modifier = Modifier.fillMaxSize()) {
             items(filtered, key = { it.name }) { entry: ArchiveEntryInfo ->
                 val mime = SafeZipReader.guessMimeFromPath(entry.name)
@@ -391,14 +474,19 @@ fun ArchiveBrowserView(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .semantics {
+                            contentDescription = if (entry.isDirectory) "Folder ${entry.displayName}" else "File ${entry.displayName}"
+                        }
                         .clickable(enabled = !entry.isDirectory) {
-                            scope.launch {
+                            previewJob?.cancel()
+                            previewJob = scope.launch {
                                 previewLoading = true
-                                preview = session.loadEntryPreview(entry)
+                                val loaded = session.loadEntryPreview(entry)
                                 previewLoading = false
+                                preview = loaded
                             }
                         }
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
@@ -440,8 +528,16 @@ fun ArchiveBrowserView(
 
     if (previewLoading) {
         AlertDialog(
-            onDismissRequest = { previewLoading = false },
-            confirmButton = {},
+            onDismissRequest = {
+                previewJob?.cancel()
+                previewLoading = false
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    previewJob?.cancel()
+                    previewLoading = false
+                }) { Text("Cancel") }
+            },
             title = { Text("Loading entry...") },
             text = { Text("Reading safely in memory without extracting to disk.") }
         )
@@ -485,7 +581,7 @@ fun ArchiveBrowserView(
         }
         is ArchivePreviewContent.ImagePreview -> {
             val bitmap = remember(current.bytes) {
-                runCatching { BitmapFactory.decodeByteArray(current.bytes, 0, current.bytes.size) }.getOrNull()
+                decodeSampledBitmap(current.bytes, maxDimPx = 1600)
             }
             AlertDialog(
                 onDismissRequest = { preview = null },
@@ -558,11 +654,64 @@ fun EpubTocDialog(
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
                         )
                     }
                 }
             }
+        }
+    )
+}
+
+@Composable
+fun PageJumpDialog(
+    label: String,
+    currentPageOneBased: Int,
+    totalPages: Int,
+    onJumpToZeroBased: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var input by remember(currentPageOneBased) { mutableStateOf(currentPageOneBased.toString()) }
+    val parsed = input.trim().toIntOrNull()
+    val valid = parsed != null && parsed in 1..totalPages
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                enabled = valid,
+                onClick = {
+                    if (parsed != null) {
+                        onJumpToZeroBased(parsed - 1)
+                        onDismiss()
+                    }
+                }
+            ) { Text("Go") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+        title = { Text("Jump to $label") },
+        text = {
+            OutlinedTextField(
+                value = input,
+                onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) input = it },
+                singleLine = true,
+                label = { Text("1 to $totalPages") },
+                isError = input.isNotEmpty() && !valid,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Go
+                ),
+                keyboardActions = KeyboardActions(
+                    onGo = {
+                        if (valid && parsed != null) {
+                            onJumpToZeroBased(parsed - 1)
+                            onDismiss()
+                        }
+                    }
+                )
+            )
         }
     )
 }
