@@ -27,14 +27,14 @@
 ## Verification Gates & Status (Strict Labels)
 | Gate | Status | Notes |
 | :--- | :--- | :--- |
-| Gate 1 — Environment Discovery | Completed | Linux sandbox has `curl`/`git`/`node`; lacks `java`, `javac`, `gradle`, `sdkmanager`, `adb`, emulator. |
-| Gate 2 — Dependency & Sync Audit | `Dependency resolution verified` | All coordinates & `.module` Kotlin metadata compatibility verified via Google Maven / Maven Central; local Gradle sync `Blocked` (no JDK/Gradle). |
-| Gate 3 — Native Debug Build (`:app:assembleDebug`) | `Blocked` (local) · CI configured | Pending execution in GitHub Actions CI or local Android Studio / CLI (`NATIVE_BUILD_GUIDE.md`). |
-| Gate 4 — Unit Tests (`:app:testDebugUnitTest`) | `Implemented` · `Blocked` (local) | 3 JVM test suites ready (`FormatRegistryTest`, `SignatureSnifferTest`, `TextStreamDecoderTest`). |
-| Gate 5 — Android Lint (`:app:lintDebug`) | `Blocked` (local) | Pending CI / Android Studio execution. |
+| Gate 1 — Environment Discovery | Completed | Local sandbox lacks JDK/SDK/Gradle/push token; live GitHub Actions repo confirmed at `angel1237ik-hash/ONEVIEW-Android` (`main`, commit `b16232f`). |
+| Gate 2 — Dependency & Sync Audit | `Dependency resolution verified` | Genuine Gradle `9.6.0` wrapper verified on GitHub (`gradle-wrapper.jar` SHA-256 `497c8c2a...`). `ksp = "2.3.15"` configured for AGP `9.5.0` built-in Kotlin. |
+| Gate 3 — Native Debug Build (`:app:assembleDebug`) | `Pending` (CI blocked at Step 4 in run `52569061903`) | `android-actions/setup-android@v3` failed before Gradle/KSP started; upgraded to Node 24-native action majors (`setup-android@v4`, etc.) awaiting push. |
+| Gate 4 — Unit Tests (`:app:testDebugUnitTest`) | `Implemented` · `Pending` | 3 JVM test suites skipped in run `52569061903` due to Step 4 failure. |
+| Gate 5 — Android Lint (`:app:lintDebug`) | `Pending` | Skipped in run `52569061903` due to Step 4 failure. |
 | Gate 6 — Launch & UI Verification | `Static review completed` · `Blocked` | Pending APK install on emulator or physical Android device. |
 | Gate 7 — Real Document & Intent Verification | `Implemented` · `Blocked` | `/test-samples/` prepared for device/emulator testing. |
 | Secondary Web Companion (`/src/`) | `Compiled` (M1.1) | Preserved; browser manual runtime verification `Pending verification`. |
 
-## Next Milestone (1.3 / Execution of CI & Device Gates)
-Run `.github/workflows/android-ci.yml` (or open `/android/` in Android Studio per `NATIVE_BUILD_GUIDE.md`), download `oneview-debug-apk` (`app-debug.apk`), resolve any compiler/lint diagnostics if surfaced, and complete physical-device/emulator verification across `/test-samples/` and external `ACTION_VIEW` / `ACTION_SEND` intents.
+## Next Action
+Sync the updated `.github/workflows/android-ci.yml` to `angel1237ik-hash/ONEVIEW-Android` so GitHub Actions reruns with `android-actions/setup-android@v4` and Node 24-native actions (plus `::error::` failure-excerpt annotations if any later Gradle/KSP/Kotlin/Lint step fails).

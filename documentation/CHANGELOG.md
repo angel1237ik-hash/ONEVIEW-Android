@@ -8,7 +8,7 @@
 - **Static Check:** Verified Kotlin package headers, zero unmatched braces/parens across all `.kt` files, all `@string`/`@color`/`@drawable`/`@mipmap`/`@style` references, and zero `INTERNET` / `MANAGE_EXTERNAL_STORAGE` permissions.
 
 ### Added / Changed
-- Hardened `.github/workflows/android-ci.yml` with `timeout-minutes: 25`, `gradle/actions/wrapper-validation@v4`, step-by-step log capture (`android/build-logs/*.log`), APK size/SHA-256 job summary, offline manifest check, and `if: always()` upload of logs, test reports, and lint reports.
+- Hardened `.github/workflows/android-ci.yml` with `timeout-minutes: 25`, `permissions: contents: read`, Node 24-native action majors (`checkout@v7`, `setup-java@v6`, `setup-android@v4`, `wrapper-validation@v6`, `setup-gradle@v6`, `upload-artifact@v7`) to resolve run `52569061903` Step 4 failure on `angel1237ik-hash/ONEVIEW-Android`, step-by-step log capture (`android/build-logs/*.log`), `::error::` failure-excerpt annotations, APK size/SHA-256 job summary, offline manifest check, and `if: always()` upload of logs, test reports, and lint reports.
 - Added `/documentation/NATIVE_BUILD_STATUS.md` and updated `PROJECT_STATUS.md`, `DEPENDENCIES.md`, and `KNOWN_ISSUES.md`.
 
 ## 0.1.2 — Milestone 1.2 Native Build Prep, CI Setup & Stabilization (2026-12-28)
