@@ -1,0 +1,6 @@
+{
+  "name": "ONEVIEW — One App. All Documents.",
+  "description": "A clean, futuristic universal document viewer foundation with real PDF, text, Markdown, CSV, image, sandboxed HTML, and ZIP archive viewing alongside the modular Android Kotlin Jetpack Compose codebase and continuity documentation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

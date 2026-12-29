@@ -1,0 +1,94 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --color-ov-bg: var(--ov-bg);
+  --color-ov-surface: var(--ov-surface);
+  --color-ov-elevated: var(--ov-elevated);
+  --color-ov-accent: var(--ov-accent);
+  --color-ov-accent-secondary: var(--ov-accent-secondary);
+  --color-ov-text: var(--ov-text);
+  --color-ov-muted: var(--ov-muted);
+  --color-ov-divider: var(--ov-divider);
+  --color-ov-success: #22C55E;
+  --color-ov-warning: #F59E0B;
+  --color-ov-error: #EF4444;
+
+  --color-doc-pdf: #EF4444;
+  --color-doc-word: #2563EB;
+  --color-doc-sheet: #16A34A;
+  --color-doc-slide: #EA580C;
+  --color-doc-ebook: #8B5CF6;
+  --color-doc-image: #06B6D4;
+  --color-doc-text: #64748B;
+  --color-doc-archive: #475569;
+}
+
+:root {
+  --ov-bg: #F6F8FC;
+  --ov-surface: #FFFFFF;
+  --ov-elevated: #EEF2FA;
+  --ov-accent: #2563EB;
+  --ov-accent-secondary: #7C3AED;
+  --ov-text: #111827;
+  --ov-muted: #64748B;
+  --ov-divider: #E2E8F0;
+  color-scheme: light;
+}
+
+.dark {
+  --ov-bg: #0B0F1A;
+  --ov-surface: #141B2B;
+  --ov-elevated: #1D273B;
+  --ov-accent: #3478F6;
+  --ov-accent-secondary: #8B5CF6;
+  --ov-text: #F5F7FF;
+  --ov-muted: #94A3B8;
+  --ov-divider: #263044;
+  color-scheme: dark;
+}
+
+.accent-violet {
+  --ov-accent: #7C3AED;
+}
+
+.dark.accent-violet {
+  --ov-accent: #8B5CF6;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  background-color: var(--ov-bg);
+  color: var(--ov-text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.ov-text-compact {
+  font-size: 14px;
+}
+
+.ov-text-default {
+  font-size: 15px;
+}
+
+.ov-text-large {
+  font-size: 17px;
+}

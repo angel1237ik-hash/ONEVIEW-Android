@@ -1,0 +1,9 @@
+{
+  "app": "ONEVIEW",
+  "offlineOnly": true,
+  "supported": [
+    "pdf",
+    "txt",
+    "png"
+  ]
+}

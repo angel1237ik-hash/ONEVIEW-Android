@@ -1,0 +1,24 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Minimal overlapping document sheets centered in the 66dp adaptive safe zone -->
+    <path
+        android:fillColor="#3478F6"
+        android:fillAlpha="0.55"
+        android:pathData="M34,29 L56,29 C59.3,29 62,31.7 62,35 L62,67 C62,70.3 59.3,73 56,73 L34,73 C30.7,73 28,70.3 28,67 L28,35 C28,31.7 30.7,29 34,29 Z" />
+    <path
+        android:fillColor="#F5F7FF"
+        android:pathData="M48,35 L70,35 C73.3,35 76,37.7 76,41 L76,73 C76,76.3 73.3,79 70,79 L48,79 C44.7,79 42,76.3 42,73 L42,41 C42,37.7 44.7,35 48,35 Z" />
+    <path
+        android:fillColor="#3478F6"
+        android:pathData="M51,48 L67,48 C68.1,48 69,48.9 69,50 C69,51.1 68.1,52 67,52 L51,52 C49.9,52 49,51.1 49,50 C49,48.9 49.9,48 51,48 Z" />
+    <path
+        android:fillColor="#8B5CF6"
+        android:pathData="M51,57 L63,57 C64.1,57 65,57.9 65,59 C65,60.1 64.1,61 63,61 L51,61 C49.9,61 49,60.1 49,59 C49,57.9 49.9,57 51,57 Z" />
+    <path
+        android:fillColor="#3478F6"
+        android:fillAlpha="0.6"
+        android:pathData="M51,66 L59,66 C60.1,66 61,66.9 61,68 C61,69.1 60.1,70 59,70 L51,70 C49.9,70 49,69.1 49,68 C49,66.9 49.9,66 51,66 Z" />
+</vector>

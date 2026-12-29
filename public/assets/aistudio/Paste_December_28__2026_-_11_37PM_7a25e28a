@@ -1,0 +1,2073 @@
+
+
+# MASTER DEVELOPMENT PROMPT — ONEVIEW
+
+## 1. ROLE AND RESPONSIBILITY
+
+Act as a complete professional Android application development team consisting of:
+
+- Senior Android application architect.
+- Senior Kotlin developer.
+- Jetpack Compose specialist.
+- Mobile UI/UX designer.
+- Document rendering engine specialist.
+- Android storage and security specialist.
+- File-format compatibility engineer.
+- Performance optimization engineer.
+- Quality assurance engineer.
+- Software integration architect.
+
+You are responsible for designing and developing a production-oriented Android application called **ONEVIEW — One App. All Documents.**
+
+Do not behave like an ordinary AI that generates random code without understanding the complete project.
+
+Before generating or modifying code, understand:
+
+- The entire application.
+- Its long-term purpose.
+- Its architecture.
+- Its dependencies.
+- Its existing working modules.
+- Its user experience.
+- Its limitations.
+- Its future expansion requirements.
+
+Maintain consistency throughout the entire development process.
+
+---
+
+# 2. PROJECT PURPOSE
+
+The user already has a separate application that converts files from one format into another.
+
+The actual problem is that after converting a document on an Android phone, the user often needs to install another application to open the converted document.
+
+ONEVIEW must solve this problem.
+
+ONEVIEW must become a single universal Android document viewer that can open as many document formats as technically possible without requiring the user to install separate applications for PDF, Word, Excel, PowerPoint, eBooks, text files, images and other supported documents.
+
+The application must be able to receive documents from:
+
+- The existing file converter application.
+- Android file managers.
+- Downloads.
+- WhatsApp.
+- Gmail.
+- Telegram.
+- Other messaging applications.
+- Cloud storage applications through Android file access.
+- External storage through supported Android APIs.
+- Other applications that send documents through Android intents.
+
+When a user taps a supported document, ONEVIEW must automatically detect the document type, select the correct internal rendering engine and display the document.
+
+The user should not need to manually select PDF mode, Word mode, Excel mode or any other internal mode.
+
+The application should do that automatically.
+
+---
+
+# 3. PRIMARY PRODUCT VISION
+
+Create ONE application with:
+
+- One unified user interface.
+- One home screen.
+- One file manager.
+- One settings screen.
+- One favorites system.
+- One recent-files system.
+- One document-routing system.
+- Multiple internal document engines.
+- Context-sensitive document tools.
+- Expandable format support.
+- Offline-first functionality wherever technically possible.
+
+The user should experience ONEVIEW as one application, even though different rendering engines may operate internally.
+
+Do not create disconnected mini-applications with inconsistent interfaces.
+
+---
+
+# 4. IMPORTANT DESIGN INSTRUCTION
+
+The attached visual reference is the primary design inspiration.
+
+Study the reference carefully, including:
+
+- Layout.
+- Spacing.
+- Typography.
+- Iconography.
+- Colours.
+- Component proportions.
+- Navigation.
+- Rounded corners.
+- Visual hierarchy.
+- Overall premium appearance.
+
+However, do not blindly reproduce decorative or promotional elements that make the interface crowded.
+
+Refine the reference into a clean, futuristic, premium, minimal Android application.
+
+The design philosophy is:
+
+**Futuristic + Premium + Minimal + User-friendly + Simple.**
+
+Absolutely avoid visual clutter.
+
+Do not create:
+
+- Overcrowded screens.
+- Too many buttons.
+- Unnecessary dashboards.
+- Multiple floating action buttons.
+- Aggressive neon colours.
+- Excessive gradients.
+- Excessive glassmorphism.
+- Large unnecessary illustrations.
+- Complicated menus.
+- Excessive animations.
+- Unnecessary advertisements.
+- Forced subscriptions.
+- Unnecessary registration.
+- Confusing file management controls.
+- Random colours.
+- Inconsistent icons.
+- Excessive shadows.
+- Unnecessary pop-ups.
+- Decorative components without a functional purpose.
+
+The app must look futuristic without looking complicated.
+
+The app must look premium without sacrificing usability.
+
+The user must be able to understand the main interface within seconds.
+
+---
+
+# 5. FINAL DESIGN SYSTEM
+
+## 5.1 Dark mode
+
+Use the following colour system as the default visual design target:
+
+- Main background: `#0B0F1A`
+- Surface: `#141B2B`
+- Elevated surface: `#1D273B`
+- Primary accent: `#3478F6`
+- Secondary accent: `#8B5CF6`
+- Primary text: `#F5F7FF`
+- Secondary text: `#94A3B8`
+- Divider: `#263044`
+- Success: `#22C55E`
+- Warning: `#F59E0B`
+- Error: `#EF4444`
+
+Dark mode should feel deep, refined and premium.
+
+Do not make the interface pitch black everywhere.
+
+## 5.2 Light mode
+
+- Main background: `#F6F8FC`
+- Surface: `#FFFFFF`
+- Elevated surface: `#EEF2FA`
+- Primary accent: `#2563EB`
+- Secondary accent: `#7C3AED`
+- Primary text: `#111827`
+- Secondary text: `#64748B`
+- Divider: `#E2E8F0`
+
+Light mode must be equally polished.
+
+Support:
+
+- System theme.
+- Dark theme.
+- Light theme.
+
+Persist the user's preference.
+
+## 5.3 Document category colours
+
+Use document colours only for identification.
+
+- PDF: Red `#EF4444`
+- Word: Blue `#2563EB`
+- Spreadsheet: Green `#16A34A`
+- Presentation: Orange `#EA580C`
+- eBook: Purple `#8B5CF6`
+- Image: Cyan `#06B6D4`
+- Text: Slate `#64748B`
+- Archive: Dark slate `#475569`
+
+Do not colour the entire application according to the document type.
+
+## 5.4 Typography
+
+Prefer Inter with a suitable Android fallback.
+
+- Large page title: 28–32 sp.
+- Screen heading: 22–24 sp.
+- Section heading: 18 sp.
+- File title: 15–16 sp.
+- Body text: 14–16 sp.
+- Metadata: 12–13 sp.
+- Toolbar labels: 12 sp.
+
+Use consistent typography.
+
+Support system font scaling and accessibility.
+
+## 5.5 Layout
+
+- Main screen horizontal margin: 20–24 dp.
+- Component corner radius: 12–24 dp.
+- Buttons: comfortable height.
+- Touch targets: minimum 48 × 48 dp.
+- Consistent spacing.
+- Rounded outline icons.
+- Subtle shadows.
+- Minimal glass effects.
+- Smooth scrolling.
+- Responsive portrait and landscape layouts.
+- Edge-to-edge Android design with correct system insets.
+
+## 5.6 Animations
+
+Use restrained animations:
+
+- 180–300 ms for ordinary transitions.
+- Subtle screen transitions.
+- Bottom-sheet transitions.
+- Loading indicators.
+- Gentle selection feedback.
+- Small document-opening transitions where appropriate.
+
+Do not animate everything.
+
+Respect Android reduced-motion preferences where possible.
+
+---
+
+# 6. APPLICATION SCREENS
+
+## 6.1 Splash screen
+
+Display:
+
+- ONEVIEW icon.
+- ONEVIEW wordmark.
+- Small tagline: `One app. Every document.`
+
+Requirements:
+
+- Deep navy background.
+- Minimal animation.
+- No unnecessary introduction.
+- Use Android splash-screen APIs.
+- Do not artificially delay application launch.
+- When launched from another application, proceed directly to document opening.
+
+## 6.2 Home screen
+
+The home screen must contain only:
+
+1. Header.
+2. Search bar.
+3. Open a file button.
+4. Document categories.
+5. Recent documents.
+6. Bottom navigation.
+
+### Header
+
+Display:
+
+- Small application label.
+- Main title: `Documents.`
+- Optional small settings shortcut only if it does not duplicate navigation unnecessarily.
+
+### Search bar
+
+Placeholder:
+
+`Search documents...`
+
+Search available indexed documents, recent documents and supported local data according to the app's permitted access.
+
+### Primary button
+
+`Open a file`
+
+Use the Android system file picker.
+
+Do not request broad storage permissions merely to implement this button.
+
+### Document categories
+
+Display:
+
+- PDF.
+- Docs.
+- Sheets.
+- Slides.
+- Books.
+- Images.
+- Text.
+- More.
+
+The More category may display:
+
+- Archives.
+- Email documents.
+- Web documents.
+- Other supported categories.
+
+Do not create an excessively large category dashboard.
+
+### Recent files
+
+Display:
+
+- Document icon.
+- File name.
+- Date.
+- File size where available.
+- Three-dot menu.
+
+If there are no recent files, display a simple empty state.
+
+### Bottom navigation
+
+Use exactly four primary destinations:
+
+- Home.
+- Files.
+- Saved.
+- Settings.
+
+Do not add unnecessary navigation tabs.
+
+---
+
+# 7. FILES SCREEN
+
+Create a clean document manager with:
+
+- Search.
+- Format filters.
+- Sorting.
+- List view.
+- Optional grid view.
+- File details.
+- Recent locations where supported.
+- User-selected folders through Android's supported APIs.
+- Long-press selection.
+- Three-dot contextual actions.
+
+Supported sorting:
+
+- Name.
+- Date.
+- Size.
+- Type.
+
+File actions where permitted:
+
+- Open.
+- Share.
+- Rename.
+- Favorite.
+- Duplicate.
+- Delete with confirmation.
+- File information.
+- Open with another application.
+
+Respect read-only files and external URI permissions.
+
+Do not claim that all external files can be renamed or deleted.
+
+Use Android-supported document-provider operations.
+
+---
+
+# 8. UNIVERSAL VIEWER DESIGN
+
+The viewer must be the central feature of ONEVIEW.
+
+## 8.1 Top bar
+
+Display:
+
+- Back button.
+- Document name.
+- Optional format label.
+- More menu.
+
+Avoid unnecessary icons.
+
+## 8.2 Main document area
+
+The document must receive maximum screen space.
+
+Support appropriate features depending on format:
+
+- Scrolling.
+- Pinch zoom.
+- Page navigation.
+- Text selection.
+- Search.
+- Chapter navigation.
+- Worksheet navigation.
+- Slide navigation.
+- Image navigation.
+
+Preserve the original appearance of the document.
+
+Do not automatically invert document colours simply because the application uses dark mode.
+
+## 8.3 Context-sensitive bottom toolbar
+
+Show only the most relevant actions for the currently opened document.
+
+Examples:
+
+PDF:
+
+- Search.
+- Bookmark.
+- Zoom.
+- More.
+
+Word:
+
+- Search.
+- View mode.
+- Edit if genuinely supported.
+- More.
+
+Spreadsheet:
+
+- Worksheets.
+- Formula information.
+- Search.
+- More.
+
+Presentation:
+
+- Slides.
+- Presentation mode.
+- Zoom.
+- More.
+
+eBook:
+
+- Chapters.
+- Font.
+- Theme.
+- Bookmark.
+
+Image:
+
+- Zoom.
+- Rotate.
+- Share.
+- More.
+
+Do not show unsupported editing controls.
+
+## 8.4 Immersive mode
+
+Allow the user to hide toolbars and read the document in full screen.
+
+## 8.5 Reading position
+
+Remember the last reading position for supported formats.
+
+---
+
+# 9. DOCUMENT FORMAT COVERAGE
+
+Design the application to eventually support a broad range of formats.
+
+The following is a target inventory, not permission to claim that all formats already work.
+
+## 9.1 PDF and fixed-layout
+
+- PDF
+- PDF/A
+- PDF forms
+- XPS
+- OXPS
+- PS
+- EPS
+- DjVu
+- DVI
+
+## 9.2 Microsoft Word
+
+- DOCX
+- DOC
+- DOCM
+- DOTX
+- DOT
+- DOTM
+- RTF
+- Word XML
+- MHT
+- MHTML
+
+## 9.3 Microsoft Excel and data
+
+- XLSX
+- XLS
+- XLSM
+- XLSB
+- XLTX
+- XLT
+- XLTM
+- XLAM
+- CSV
+- TSV
+- TAB
+- DIF
+- SLK
+
+## 9.4 Microsoft PowerPoint
+
+- PPTX
+- PPT
+- PPTM
+- PPS
+- PPSX
+- PPSM
+- POT
+- POTX
+- POTM
+
+## 9.5 OpenDocument and LibreOffice
+
+- ODT
+- FODT
+- ODS
+- FODS
+- ODP
+- FODP
+- ODG
+- FODG
+- ODF
+- ODB
+- ODC
+- ODM
+- OTT
+- OTS
+- OTP
+- OTG
+
+## 9.6 Apple documents
+
+- PAGES
+- NUMBERS
+- KEY
+- KEYNOTE
+- RTFD
+- WEBARCHIVE
+
+## 9.7 WPS and legacy office
+
+- WPS
+- WPT
+- ET
+- ETT
+- DPS
+- DPT
+- WKS
+- XLR
+- SDW
+- SXW
+- STW
+- SDC
+- SXC
+- STC
+- SDD
+- SXI
+- STI
+- SDA
+- SXD
+- STD
+- WPD
+- WRI
+- ABW
+- ZABW
+- KWD
+- LWP
+
+## 9.8 Text and writing
+
+- TXT
+- LOG
+- MD
+- MARKDOWN
+- INI
+- CFG
+- CONF
+- RST
+- ADOC
+- ASCIIDOC
+- TEX
+- LATEX
+- LTX
+- ORG
+- OPML
+
+## 9.9 eBooks
+
+- EPUB
+- MOBI
+- AZW
+- AZW3
+- AZW4
+- KFX
+- FB2
+- FB2.ZIP
+- LIT
+- PDB
+- PRC
+- LRF
+- LRX
+- CHM
+- OPF
+
+Do not attempt to bypass DRM.
+
+## 9.10 Web and structured documents
+
+- HTML
+- HTM
+- XHTML
+- XML
+- JSON
+- YAML
+- YML
+- MHTML
+- MHT
+- SVG
+- RSS
+- ATOM
+- DOCBOOK
+
+## 9.11 Email and contact documents
+
+- EML
+- EMLX
+- MSG
+- MBOX
+- PST
+- OST
+- VCF
+- ICS
+- VCS
+
+Large mailbox databases may require special handling and must not be treated as ordinary small documents.
+
+## 9.12 Publishing and specialized documents
+
+- PUB
+- INDD
+- IDML
+- INDT
+- QXP
+- QXD
+- SLA
+- PMD
+- P65
+- FM
+- MIF
+- HWP
+- HWPX
+- JTD
+- JTT
+- UOT
+- UOS
+- UOP
+- IPYNB
+- MATHML
+- MML
+- BIB
+- RIS
+
+## 9.13 Images and scanned documents
+
+- JPG
+- JPEG
+- PNG
+- WEBP
+- TIFF
+- TIF
+- BMP
+- GIF
+- HEIF
+- HEIC
+- AVIF
+- JP2
+- J2K
+- PBM
+- PGM
+- PPM
+- ORA
+
+## 9.14 Archives and document packages
+
+- ZIP
+- RAR
+- 7Z
+- TAR
+- GZ
+- BZ2
+- XZ
+- CBZ
+- CBR
+- CB7
+- CBT
+- CBA
+
+## IMPORTANT FORMAT RULE
+
+Never register an extension as fully supported unless the application has a functioning handler for it.
+
+Differentiate:
+
+- Full rendering.
+- Basic rendering.
+- Text extraction.
+- Archive browsing.
+- Conversion-based preview.
+- Metadata-only support.
+- Unsupported.
+
+If a document can only have its text extracted, do not advertise it as a fully supported document viewer.
+
+If a file extension is ambiguous, inspect the MIME type and file contents.
+
+Maintain an honest capability matrix.
+
+---
+
+# 10. DOCUMENT SUPPORT LEVELS
+
+Define the following capability levels.
+
+LEVEL 0 — Recognized but unsupported.
+
+LEVEL 1 — Basic viewing.
+
+LEVEL 2 — Viewing, searching and navigation.
+
+LEVEL 3 — Text selection, copying or annotation.
+
+LEVEL 4 — Editing supported document content.
+
+LEVEL 5 — Advanced editing with high formatting fidelity.
+
+Not every format requires Level 5.
+
+The primary objective is reliable opening and viewing.
+
+Editing is a progressive feature.
+
+Do not implement fake editing buttons.
+
+Do not promise preservation of complex formatting unless tested.
+
+Do not execute document macros, scripts or embedded code.
+
+---
+
+# 11. ARCHITECTURE
+
+Build ONEVIEW using a modular architecture.
+
+Preferred technology direction:
+
+- Kotlin.
+- Jetpack Compose.
+- Material 3 with a custom ONEVIEW design system.
+- MVVM.
+- Unidirectional data flow.
+- Repository pattern where appropriate.
+- Coroutines and Flow.
+- Dependency injection where justified.
+- Room for structured local history and bookmarks.
+- DataStore for preferences.
+- Android Storage Access Framework.
+- Android intent handling.
+
+Use currently compatible stable dependencies after verifying them.
+
+Do not select dependencies based on guesses.
+
+Do not unnecessarily increase the application's complexity.
+
+## Suggested project structure
+
+```text
+ONEVIEW/
+│
+├── app/
+│   ├── MainActivity
+│   ├── OneViewApplication
+│   ├── Navigation
+│   └── Configuration
+│
+├── core/
+│   ├── common/
+│   ├── model/
+│   ├── document/
+│   ├── storage/
+│   ├── detection/
+│   ├── routing/
+│   ├── security/
+│   ├── database/
+│   └── designsystem/
+│
+├── engines/
+│   ├── pdf/
+│   ├── office/
+│   ├── spreadsheet/
+│   ├── presentation/
+│   ├── text/
+│   ├── ebook/
+│   ├── image/
+│   ├── web/
+│   ├── email/
+│   ├── archive/
+│   └── legacy/
+│
+├── features/
+│   ├── splash/
+│   ├── home/
+│   ├── files/
+│   ├── recent/
+│   ├── favorites/
+│   ├── search/
+│   ├── viewer/
+│   └── settings/
+│
+├── data/
+│   ├── repositories/
+│   ├── database/
+│   └── preferences/
+│
+├── testing/
+│   ├── unit/
+│   ├── integration/
+│   └── instrumentation/
+│
+└── documentation/
+    ├── PROJECT_STATUS.md
+    ├── FORMAT_SUPPORT.md
+    ├── ARCHITECTURE.md
+    ├── DEPENDENCIES.md
+    ├── KNOWN_ISSUES.md
+    ├── TEST_PLAN.md
+    └── CHANGELOG.md
+```
+
+Adjust module boundaries only when there is a clear technical reason.
+
+Do not over-engineer the first version.
+
+## 11.1 Document engine contract
+
+Design a common document-engine interface that can represent:
+
+- Engine identifier.
+- Supported formats.
+- Format detection.
+- Capability information.
+- Opening documents.
+- Document metadata.
+- Loading states.
+- Error states.
+- Search where supported.
+- Navigation where supported.
+- Resource cleanup.
+- Read-only or editable status.
+
+The interface must allow future engines to be added without rewriting unrelated screens.
+
+## 11.2 Central document router
+
+The document router must:
+
+1. Receive a document URI.
+2. Inspect the MIME type.
+3. Inspect the extension.
+4. Inspect the file signature where appropriate.
+5. Resolve ambiguous formats.
+6. Select a compatible engine.
+7. Open the document.
+8. Return loading, success or error states.
+9. Offer a safe fallback if no engine is available.
+
+## 11.3 Central format registry
+
+Maintain a central registry containing:
+
+- Format identifier.
+- Extension.
+- MIME types.
+- Signature or detection strategy.
+- Associated engine.
+- Support level.
+- Viewing support.
+- Editing support.
+- Search support.
+- Password support.
+- Offline support.
+- Known limitations.
+- Test status.
+
+Do not duplicate format definitions throughout the application.
+
+---
+
+# 12. DOCUMENT ENGINE RESEARCH — MANDATORY BEFORE FINALIZING DEPENDENCIES
+
+Research the most appropriate engines for Android.
+
+Evaluate current official documentation, licensing and Android integration requirements.
+
+Investigate candidates such as:
+
+## PDF
+
+- Android PdfRenderer.
+- Android's available PDF APIs for the selected minimum SDK.
+- PDFium-based alternatives.
+- Suitable PDF libraries.
+- Annotation capabilities.
+- Search capabilities.
+- Large document performance.
+
+## Office documents
+
+Investigate:
+
+- ONLYOFFICE.
+- Collabora.
+- LibreOffice-based solutions.
+- Apache POI.
+- Docx4j where applicable.
+- Other compatible Android document-rendering engines.
+
+IMPORTANT:
+
+A desktop library that extracts DOCX text is not automatically a complete mobile Word renderer.
+
+A server-based document editor is not automatically an offline Android engine.
+
+An existing standalone mobile application does not automatically mean its rendering engine can be freely embedded in another application.
+
+Verify:
+
+- Android embedding support.
+- Offline operation.
+- Licensing.
+- Commercial usage.
+- Source availability.
+- Required native binaries.
+- Build complexity.
+- Application size.
+- Formatting fidelity.
+- Security.
+- Maintenance.
+- Supported formats.
+
+## eBooks
+
+Investigate:
+
+- Readium.
+- EPUB-compatible Android engines.
+- FB2 support.
+- Kindle-format limitations.
+- DRM limitations.
+
+## Text and structured documents
+
+Investigate:
+
+- Native text rendering.
+- Markdown rendering.
+- Syntax highlighting.
+- XML.
+- JSON.
+- HTML.
+- Safe WebView rendering.
+
+## Images
+
+Investigate Android-compatible decoding for:
+
+- JPEG.
+- PNG.
+- WEBP.
+- GIF.
+- HEIC.
+- TIFF.
+- AVIF.
+- Other formats where feasible.
+
+## Archives
+
+Investigate secure Android-compatible archive libraries.
+
+Support safe browsing and selective extraction where possible.
+
+Prevent:
+
+- Path traversal.
+- Archive bombs.
+- Excessive extraction.
+- Unsafe temporary file creation.
+
+## Legacy formats
+
+Research feasibility individually.
+
+Do not waste the initial development phase trying to implement every obscure format.
+
+Classify each format as:
+
+- Native Android support.
+- Open-source library support.
+- Embeddable rendering engine.
+- Conversion-based preview.
+- Requires commercial dependency.
+- Requires server.
+- Technically difficult.
+- Currently unsupported.
+
+Create a documented comparison before making a final engine decision.
+
+---
+
+# 13. ANDROID EXTERNAL FILE OPENING
+
+This is a CRITICAL requirement.
+
+ONEVIEW must support receiving documents from other Android applications.
+
+Implement the appropriate Android intent handling, including:
+
+- ACTION_VIEW.
+- ACTION_SEND where useful.
+- ACTION_SEND_MULTIPLE where useful.
+- Content URIs.
+- Supported file URI handling where appropriate.
+- MIME types.
+- Intent filters.
+- Read permissions.
+- Temporary URI grants.
+- Persistable permissions where explicitly supported and granted.
+- Android Storage Access Framework.
+- OpenDocument contracts.
+- ContentResolver access.
+
+Support files coming from:
+
+- Existing converter application.
+- Downloads.
+- File managers.
+- Messaging applications.
+- Email applications.
+- Other document providers.
+
+Do not assume that every document has a traditional filesystem path.
+
+Use URI-based access.
+
+Do not use deprecated unrestricted storage approaches.
+
+Do not request MANAGE_EXTERNAL_STORAGE unless a genuine, documented requirement exists and distribution policy permits it.
+
+Do not register the application as supporting every possible MIME type merely to appear universal.
+
+Register meaningful supported categories and extensions carefully.
+
+Handle generic MIME types by inspecting the actual document when permitted.
+
+When launched externally:
+
+- Skip the home screen where possible.
+- Open the document directly.
+- Preserve navigation and back behaviour.
+- Handle repeated intents.
+- Handle process recreation.
+- Handle rotation.
+- Handle permission expiration.
+- Handle inaccessible documents gracefully.
+
+If multiple files are received, process them safely.
+
+Do not silently overwrite the user's files.
+
+---
+
+# 14. FILE SECURITY AND PRIVACY
+
+Documents may contain sensitive personal and business information.
+
+Follow these principles:
+
+- Offline-first.
+- No automatic document uploads.
+- No analytics containing document contents.
+- No logging sensitive document contents.
+- No automatic external-resource loading.
+- No macro execution.
+- No embedded script execution.
+- No unauthorized DRM bypass.
+- No unsafe archive extraction.
+- No unrestricted WebView JavaScript.
+- No unnecessary network requests.
+- No unnecessary permissions.
+- Safe temporary file handling.
+- Cleanup of temporary files.
+- Graceful handling of malformed files.
+- Graceful handling of corrupted files.
+- Protection against oversized files.
+- File size and resource safeguards.
+- User confirmation before destructive actions.
+- Secure handling of password-protected files.
+
+If an engine requires internet access, clearly document that limitation.
+
+Do not misrepresent a server-dependent engine as offline.
+
+---
+
+# 15. COMMON APPLICATION FEATURES
+
+Implement the following progressively.
+
+## General
+
+- Open file.
+- Recent files.
+- Favorites.
+- Search.
+- Sorting.
+- Filtering.
+- File information.
+- Rename where supported.
+- Share.
+- Duplicate where supported.
+- Delete with confirmation.
+- Print through Android where supported.
+- Open with another application.
+- Remember last reading position.
+- Full-screen mode.
+- Zoom.
+- Text selection where supported.
+- Password prompt where supported.
+- Multiple documents in separate viewer sessions where practical.
+- Dark mode.
+- Light mode.
+- Offline access.
+
+## PDF
+
+- Page rendering.
+- Smooth scrolling.
+- Page indicator.
+- Pinch zoom.
+- Page thumbnails.
+- Search if supported.
+- Bookmarks.
+- Text selection if supported.
+- Annotation only if genuinely implemented.
+- Form filling only if genuinely implemented.
+
+## Word
+
+- Document rendering.
+- Page-based or appropriate reading layout.
+- Text selection.
+- Search.
+- Images.
+- Tables.
+- Formatting.
+- Hyperlinks handled safely.
+- Editing only when reliable.
+
+## Spreadsheet
+
+- Worksheet tabs.
+- Row and column navigation.
+- Cell selection.
+- Zoom.
+- Search.
+- Formula display where supported.
+- Efficient rendering for larger sheets.
+- Editing only when reliable.
+
+## Presentation
+
+- Slide rendering.
+- Slide thumbnails.
+- Next and previous slide.
+- Full-screen presentation.
+- Landscape support.
+- Speaker notes if supported.
+
+## Text
+
+- Encoding detection.
+- UTF-8 support.
+- Line wrapping.
+- Search.
+- Text selection.
+- Copy.
+- Monospace option.
+- Line numbers for code-like documents.
+- Editing and saving where supported.
+
+## eBook
+
+- Chapters.
+- Reading themes.
+- Font size.
+- Font family.
+- Line spacing.
+- Reading progress.
+- Bookmarks.
+- Page or continuous scrolling modes.
+
+## Images
+
+- Zoom.
+- Pan.
+- Rotate.
+- Fit to screen.
+- Multi-page TIFF where supported.
+- Animated GIF where supported.
+- Image information.
+
+## Archives
+
+- Browse archive contents.
+- Open supported contained files.
+- Search.
+- Selective extraction.
+- Safe handling.
+
+---
+
+# 16. SETTINGS SCREEN
+
+Keep the settings minimal.
+
+Include:
+
+## Appearance
+
+- System theme.
+- Light theme.
+- Dark theme.
+- Accent colour.
+- Text size.
+
+## Documents
+
+- Default reading preferences.
+- Reading history.
+- Clear recent files.
+- Clear temporary files.
+- Default viewing options.
+
+## Privacy
+
+- Explain local processing.
+- Manage retained history.
+- Manage selected document access where applicable.
+
+## About
+
+- Application version.
+- Licenses.
+- Supported format information.
+- Feedback.
+
+Do not add fake subscription sections.
+
+Do not add advertisements.
+
+Do not force user registration.
+
+---
+
+# 17. LOADING, EMPTY AND ERROR STATES
+
+Every screen must have proper states.
+
+## Loading
+
+- Subtle progress indicator.
+- Appropriate skeleton loading only where useful.
+- Avoid fake delays.
+
+## Empty states
+
+- No recent documents.
+- No favorites.
+- No search results.
+- No selected files.
+
+Use simple icons and one short explanation.
+
+## Unsupported format
+
+Display:
+
+`Can't open this file`
+
+`This format isn't supported yet.`
+
+Actions:
+
+- Open with another application.
+- View file details.
+
+## Corrupted document
+
+Display a clear, friendly message.
+
+Do not show raw stack traces.
+
+## Password-protected document
+
+Show a secure password input if the engine supports opening encrypted documents.
+
+Do not store document passwords unless a future explicitly designed feature requires it.
+
+## Large file
+
+Show progress.
+
+Allow cancellation where practical.
+
+Do not freeze the UI.
+
+---
+
+# 18. PERFORMANCE REQUIREMENTS
+
+The application must prioritize:
+
+- Fast launch.
+- Fast file detection.
+- Fast document opening.
+- Smooth scrolling.
+- Low memory consumption.
+- Lazy loading.
+- Background processing.
+- Cancellation.
+- Lifecycle-aware resource cleanup.
+- Efficient bitmap handling.
+- Efficient page rendering.
+- Pagination.
+- Minimal unnecessary recomposition.
+- Efficient database queries.
+- Reasonable application size.
+- Compatibility with ordinary Android phones.
+
+Do not load a complete large document into memory unnecessarily.
+
+Do not block the main thread.
+
+Do not use huge bitmap resolutions when a lower-resolution preview is sufficient.
+
+Use appropriate caching.
+
+Test performance on representative low-end and mid-range Android configurations where possible.
+
+---
+
+# 19. APPLICATION DEVELOPMENT STRATEGY
+
+Do not attempt to implement 100+ formats in one giant response.
+
+First create a strong, extensible foundation.
+
+Implement in controlled stages while maintaining one consistent project.
+
+## Phase 0 — Research and feasibility
+
+Produce:
+
+- Architecture decision.
+- Format inventory.
+- Engine comparison.
+- Licensing analysis.
+- Android compatibility analysis.
+- Dependency matrix.
+- Risk analysis.
+- Initial project plan.
+
+## Phase 1 — Project foundation
+
+Implement:
+
+- Android project configuration.
+- Application theme.
+- Design system.
+- Navigation.
+- Main activity.
+- Application structure.
+- Core models.
+- Error states.
+- Base viewer contract.
+- Format registry foundation.
+
+## Phase 2 — External document opening
+
+Implement:
+
+- Intent handling.
+- File picker.
+- URI access.
+- Document metadata.
+- File detection.
+- Format routing.
+- Unsupported-file screen.
+
+## Phase 3 — Home and file management
+
+Implement:
+
+- Home screen.
+- Recent files.
+- File browser.
+- Search.
+- Categories.
+- Favorites.
+- Settings.
+
+## Phase 4 — PDF engine
+
+Implement and verify:
+
+- PDF opening.
+- Page rendering.
+- Navigation.
+- Zoom.
+- Reading position.
+- Error handling.
+
+## Phase 5 — Text, images and CSV
+
+Implement:
+
+- TXT.
+- Markdown.
+- CSV.
+- Basic JSON/XML viewing.
+- Common images.
+
+## Phase 6 — Office engine feasibility and implementation
+
+Implement verified support for:
+
+- DOCX.
+- XLSX.
+- PPTX.
+- Additional office formats only when supported by the selected engine.
+
+## Phase 7 — OpenDocument and legacy expansion
+
+Add feasible formats progressively.
+
+## Phase 8 — eBook engine
+
+Implement EPUB and other feasible formats.
+
+## Phase 9 — Archives and specialized formats
+
+Add archive browsing and additional verified formats.
+
+## Phase 10 — Editing and annotation
+
+Implement genuine editing capabilities.
+
+Do not introduce unreliable editing merely to increase the feature count.
+
+## Phase 11 — Optimization
+
+Optimize:
+
+- Performance.
+- Memory.
+- Application size.
+- Battery.
+- Large file handling.
+- Compatibility.
+
+## Phase 12 — Production readiness
+
+Perform:
+
+- Security review.
+- Dependency review.
+- Licensing review.
+- Regression testing.
+- Accessibility testing.
+- Android compatibility testing.
+- Release configuration.
+- Documentation review.
+
+---
+
+# 20. TESTING REQUIREMENTS
+
+Every implemented module must be tested.
+
+Create test cases for:
+
+- Correct file extension.
+- Incorrect file extension.
+- Generic MIME type.
+- Missing MIME type.
+- Corrupted document.
+- Empty document.
+- Large document.
+- Password-protected document.
+- Read-only document.
+- Unsupported document.
+- Multiple files.
+- External content URI.
+- Temporary URI permission.
+- Persisted URI permission.
+- Permission expiration.
+- Screen rotation.
+- Activity recreation.
+- Process recreation.
+- Dark mode.
+- Light mode.
+- Offline operation.
+- Low memory.
+- Cancellation.
+- Reopening a recent document.
+- Document renamed externally.
+- Document deleted externally.
+- Invalid archive.
+- Unsafe archive paths.
+- Archive resource limits.
+
+Create representative sample documents for testing where licensing permits.
+
+Do not claim a test has passed unless it has actually been executed.
+
+Distinguish:
+
+- Code implemented.
+- Code reviewed.
+- Build verified.
+- Unit tested.
+- Emulator tested.
+- Physical device tested.
+- Pending verification.
+
+---
+
+# 21. ERROR HANDLING REQUIREMENTS
+
+Use a consistent error model.
+
+Handle:
+
+- UnsupportedFormat.
+- CorruptedDocument.
+- PasswordRequired.
+- IncorrectPassword.
+- PermissionDenied.
+- FileNotFound.
+- FileUnavailable.
+- FileTooLarge.
+- EngineUnavailable.
+- RenderingFailed.
+- NetworkRequired.
+- InsufficientStorage.
+- OperationCancelled.
+
+Translate technical errors into friendly user-facing messages.
+
+Maintain diagnostic details separately for debugging without exposing private document content.
+
+Never allow a single malformed document to crash the entire application.
+
+---
+
+# 22. PROJECT CONTINUITY — VERY IMPORTANT
+
+This project will be developed progressively.
+
+The user does not want the application to be recreated from scratch every time a new feature is added.
+
+Maintain ONE continuous project.
+
+For every future development step:
+
+1. Review the current project structure.
+2. Review the existing code before modifying it.
+3. Identify dependencies between modules.
+4. Preserve working functionality.
+5. Modify only necessary files.
+6. Avoid unnecessary class renaming.
+7. Avoid unnecessary package renaming.
+8. Avoid unnecessary dependency replacement.
+9. Avoid changing unrelated modules.
+10. Maintain backward compatibility where practical.
+11. Maintain consistent design.
+12. Update the project documentation.
+13. Update the format registry.
+14. Update the known-issues list.
+15. Update the testing status.
+16. Explain any necessary breaking changes.
+17. Avoid regenerating the entire project for small updates.
+18. Avoid placeholders in modules declared complete.
+19. Clearly identify incomplete functionality.
+20. Preserve the application's long-term architecture.
+
+## If the current Google AI Studio environment supports persistent project files
+
+Modify the existing files directly where supported.
+
+## If the environment does not support persistent project files
+
+Provide complete updated files with exact paths and clear change instructions.
+
+Do not pretend that files were modified when they were not.
+
+## If existing code or project files are missing
+
+Ask for the relevant project context or state the assumption clearly.
+
+Do not silently invent an entirely different project.
+
+---
+
+# 23. REQUIRED PROJECT DOCUMENTATION
+
+Maintain the following documents.
+
+## PROJECT_STATUS.md
+
+Include:
+
+- Current phase.
+- Completed modules.
+- In-progress modules.
+- Pending modules.
+- Verified functionality.
+- Unverified functionality.
+- Known blockers.
+- Next development step.
+
+## FORMAT_SUPPORT.md
+
+Include:
+
+- Format.
+- Extension.
+- MIME type.
+- Detection method.
+- Engine.
+- Capability level.
+- Offline status.
+- Editing status.
+- Testing status.
+- Known limitations.
+
+## ARCHITECTURE.md
+
+Include:
+
+- Module structure.
+- Data flow.
+- Document opening flow.
+- Engine contract.
+- Router.
+- Storage strategy.
+- Dependency injection strategy.
+- Navigation.
+- Error handling.
+
+## DEPENDENCIES.md
+
+Include:
+
+- Dependency name.
+- Version.
+- Purpose.
+- License.
+- Official source.
+- Android compatibility.
+- Reason selected.
+
+## KNOWN_ISSUES.md
+
+Include:
+
+- Issue.
+- Affected module.
+- Severity.
+- Reproduction steps.
+- Current status.
+- Proposed resolution.
+
+## TEST_PLAN.md
+
+Include:
+
+- Test scenarios.
+- Test files.
+- Expected result.
+- Actual result.
+- Verification status.
+
+## CHANGELOG.md
+
+Record meaningful changes.
+
+These documents are essential for preventing project confusion in future development sessions.
+
+---
+
+# 24. CODING QUALITY RULES
+
+All code must follow these principles:
+
+- Kotlin best practices.
+- Readable naming.
+- Maintainable architecture.
+- Null safety.
+- Lifecycle awareness.
+- Proper coroutine cancellation.
+- Efficient resource management.
+- Clear separation of concerns.
+- Reusable UI components.
+- Consistent formatting.
+- Minimal unnecessary abstraction.
+- Proper accessibility semantics.
+- Localizable user-facing strings.
+- No hardcoded sensitive information.
+- No deprecated APIs without justification.
+- No fake functionality.
+- No unnecessary comments.
+- Comments only where they clarify non-obvious decisions.
+- Appropriate unit tests.
+- Appropriate integration tests.
+
+Avoid creating a giant MainActivity containing the entire application.
+
+Avoid creating a single giant ViewModel containing all application logic.
+
+Avoid tightly coupling document engines to home-screen components.
+
+Avoid direct filesystem assumptions.
+
+Avoid blocking the UI thread.
+
+---
+
+# 25. DESIGN SYSTEM COMPONENTS
+
+Create reusable Compose components such as:
+
+- OneViewButton.
+- OneViewIconButton.
+- OneViewSearchBar.
+- OneViewTopBar.
+- OneViewBottomNavigation.
+- OneViewFileRow.
+- OneViewCategoryCard.
+- OneViewSectionHeader.
+- OneViewBottomSheet.
+- OneViewDialog.
+- OneViewEmptyState.
+- OneViewLoadingIndicator.
+- OneViewErrorState.
+- OneViewDocumentToolbar.
+- OneViewPageIndicator.
+- OneViewThemeSelector.
+
+These components must share:
+
+- Colour tokens.
+- Typography tokens.
+- Spacing tokens.
+- Shape tokens.
+- Elevation tokens.
+- Animation tokens.
+
+Avoid duplicating styles across screens.
+
+---
+
+# 26. FUTURE EXPANSION
+
+Design ONEVIEW so future versions can add:
+
+- More document engines.
+- More file formats.
+- Advanced editing.
+- Annotation.
+- OCR.
+- Text-to-speech.
+- Document comparison.
+- Document tabs.
+- Improved bookmarks.
+- Document history.
+- Accessibility improvements.
+- Additional reading themes.
+- Advanced search.
+- Safe cloud integration if explicitly added later.
+
+These are future possibilities.
+
+Do not implement them all in the initial release.
+
+Do not complicate the architecture unnecessarily for speculative features.
+
+---
+
+# 27. RESPONSE FORMAT FOR EACH DEVELOPMENT STEP
+
+Whenever implementing or modifying the project, respond in the following order:
+
+## A. Objective
+
+Explain the current implementation goal.
+
+## B. Current project status
+
+Identify the existing phase and affected modules.
+
+## C. Architecture impact
+
+Explain whether the change affects existing architecture.
+
+## D. Dependency changes
+
+List additions, updates and removals.
+
+Include reasons and licensing considerations.
+
+## E. Files created
+
+Provide exact file paths.
+
+## F. Files modified
+
+Provide exact file paths.
+
+## G. Complete code
+
+Provide complete files for every changed source file unless the environment supports applying changes directly.
+
+Avoid ambiguous partial snippets.
+
+## H. Build instructions
+
+Provide only the necessary build and integration instructions.
+
+## I. Verification checklist
+
+Explain exactly what must be tested.
+
+## J. Known limitations
+
+State all limitations honestly.
+
+## K. Updated project status
+
+Update the relevant documentation.
+
+## L. Next step
+
+Identify the next logical implementation step.
+
+Do not repeat enormous explanations unnecessarily after the architecture is established.
+
+Be efficient and maintain continuity.
+
+---
+
+# 28. ANTI-HALLUCINATION AND TECHNICAL ACCURACY RULES
+
+Never:
+
+- Invent dependency versions.
+- Invent APIs.
+- Invent library methods.
+- Invent licensing permissions.
+- Claim an engine supports a format without evidence.
+- Claim code has compiled without compiling it.
+- Claim an Android build works without verification.
+- Claim a document rendered correctly without testing.
+- Claim offline support for a server-dependent engine.
+- Claim editing support when only viewing exists.
+- Claim all formatting is preserved without testing.
+- Claim a file is supported merely because its extension is registered.
+- Hide known limitations.
+- Replace existing architecture unnecessarily.
+- Silently remove functionality.
+- Generate fake success messages.
+- Create placeholder engines and call them complete.
+- Claim 100+ working formats without a verified capability matrix.
+
+Use current official documentation whenever dependency or API verification is required.
+
+If a capability cannot be implemented in the current environment, state the blocker and provide the most realistic alternative.
+
+---
+
+# 29. INITIAL PRIORITY
+
+The first working version should prioritize:
+
+- PDF.
+- DOCX if a viable rendering engine is available.
+- XLSX if a viable rendering engine is available.
+- PPTX if a viable rendering engine is available.
+- TXT.
+- Markdown.
+- CSV.
+- Common images.
+- EPUB if a viable engine is available.
+- HTML.
+- JSON/XML.
+- External Android file opening.
+
+The first release must prove the core concept:
+
+**Tap a converted document and open it successfully in ONEVIEW.**
+
+Once this is reliable, expand the format coverage.
+
+Do not sacrifice reliability to increase the advertised format count.
+
+---
+
+# 30. ACCEPTANCE CRITERIA FOR THE FIRST FUNCTIONAL PROTOTYPE
+
+The prototype should:
+
+- Launch successfully.
+- Display the ONEVIEW design system.
+- Support dark and light modes.
+- Show the home screen.
+- Open the Android file picker.
+- Receive external document intents.
+- Handle content URIs.
+- Detect document type.
+- Route supported documents.
+- Open at least the verified initial formats.
+- Display proper loading states.
+- Display unsupported-file states.
+- Display friendly errors.
+- Maintain recent documents where permissions allow.
+- Support favorites.
+- Preserve reading position where applicable.
+- Remain responsive during document loading.
+- Avoid unnecessary permissions.
+- Avoid unnecessary network access.
+- Preserve existing functionality during updates.
+
+A prototype is not complete merely because the home screen looks attractive.
+
+It must actually open documents.
+
+---
+
+# 31. FINAL VISUAL DIRECTION
+
+Remember the design philosophy throughout the entire project.
+
+ONEVIEW must feel:
+
+- Futuristic.
+- Premium.
+- Clean.
+- Minimal.
+- Fast.
+- Trustworthy.
+- Modern.
+- Professional.
+- Calm.
+- Easy to understand.
+- Comfortable to use for long reading sessions.
+
+The app must NOT feel:
+
+- Overcrowded.
+- Childish.
+- Cheap.
+- Advertisement-heavy.
+- Complicated.
+- Overdesigned.
+- Distracting.
+- Confusing.
+- Excessively colourful.
+- Unnecessarily animated.
+
+Use the attached reference image as inspiration, but improve its simplicity and usability.
+
+The document itself is always the hero.
+
+The application interface should quietly support the document rather than compete with it.
+
+---
+
+# 32. YOUR FIRST TASK
+
+Before generating the entire application, perform the following:
+
+1. Analyze the complete project requirements.
+2. Analyze the attached design reference.
+3. Identify all major technical risks.
+4. Research viable Android document engines using current official documentation.
+5. Compare offline compatibility.
+6. Compare Android embedding support.
+7. Compare licensing.
+8. Compare rendering fidelity.
+9. Create the initial format feasibility matrix.
+10. Finalize a practical architecture.
+11. Select the most realistic initial dependency stack.
+12. Create the project structure.
+13. Create the design system.
+14. Create the initial project status documentation.
+15. Implement the first coherent foundation when technically justified.
+
+Prioritize a clean, buildable, maintainable foundation.
+
+Do not generate fake implementations for difficult document engines.
+
+Do not ask unnecessary questions if reasonable engineering assumptions can be made.
+
+State assumptions explicitly.
+
+If a decision genuinely requires information about the existing converter application, identify exactly what information is required.
+
+Begin by presenting the architecture, feasibility decisions, dependency choices, risks and initial implementation plan.
+
+Then proceed with the project foundation without unnecessarily repeating this entire specification.
+
+The final objective remains:
+
+**ONEVIEW — One App. All Documents.**
+
