@@ -109,9 +109,13 @@ class RichWebDocumentSession(
                 val lower = sanitizedBodyOrHtml.lowercase()
                 if (lower.contains("<html") || lower.contains("<body")) {
                     val cspMeta = """<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:;">"""
-                    if (lower.contains("<head")) {
-                        Regex("""<head\b[^>]*>""", RegexOption.IGNORE_CASE)
-                            .replaceFirst(sanitizedBodyOrHtml) { "${it.value}$cspMeta" }
+                    val headMatch = Regex("""<head\b[^>]*>""", RegexOption.IGNORE_CASE).find(sanitizedBodyOrHtml)
+                    if (headMatch != null) {
+                        sanitizedBodyOrHtml.replaceRange(
+                            headMatch.range.last + 1,
+                            headMatch.range.last + 1,
+                            cspMeta
+                        )
                     } else {
                         "<!doctype html><html><head>$cspMeta</head>${sanitizedBodyOrHtml}</html>"
                     }
