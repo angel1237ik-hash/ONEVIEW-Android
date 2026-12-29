@@ -101,10 +101,42 @@ jobs:
       - name: Publish failure summary annotation
         if: failure()
         run: |
+          if [ -d android/app/build/test-results/testDebugUnitTest ]; then
+            python3 - <<'PY' || true
+          import glob, os, xml.etree.ElementTree as ET
+          failures = []
+          for path in sorted(glob.glob("android/app/build/test-results/testDebugUnitTest/TEST-*.xml")):
+              try:
+                  root = ET.parse(path).getroot()
+              except Exception:
+                  continue
+              for tc in root.findall("testcase"):
+                  for tag in ("failure", "error"):
+                      el = tc.find(tag)
+                      if el is not None:
+                          cls = tc.attrib.get("classname", "")
+                          name = tc.attrib.get("name", "")
+                          msg = (el.attrib.get("message") or "").strip()
+                          body = (el.text or "").strip().splitlines()
+                          head = " | ".join(line.strip() for line in body[:3] if line.strip())
+                          failures.append(f"{cls}.{name}: {msg} ({head})")
+          if failures:
+              summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+              if summary_path:
+                  with open(summary_path, "a", encoding="utf-8") as f:
+                      f.write("### Failing JVM Unit Tests\n```text\n")
+                      for line in failures[:20]:
+                          f.write(line + "\n")
+                      f.write("```\n")
+              joined = "\n".join(failures[:10])[:1800]
+              escaped = joined.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print(f"::error title=ONEVIEW Unit Test Failures ({len(failures)})::{escaped}")
+          PY
+          fi
           if [ -d android/build-logs ]; then
             LATEST_LOG=$(ls -1t android/build-logs/*.log 2>/dev/null | head -n 1 || true)
             if [ -n "$LATEST_LOG" ] && [ -f "$LATEST_LOG" ]; then
-              EXCERPT=$(grep -nE '^(e: |FAILURE:|\* What went wrong:|> Task .* FAILED|Caused by:|Execution failed for task|.*Dependency .* requires|.*is only compatible|.*Lint found|.*tests completed, .* failed)' "$LATEST_LOG" | head -n 30 || true)
+              EXCERPT=$(grep -nE '^(e: |FAILURE:|\* What went wrong:|> Task .* FAILED|Caused by:|Execution failed for task|.*Dependency .* requires|.*is only compatible|.*Lint found|.*tests completed, .* failed|.* > .* FAILED)' "$LATEST_LOG" | head -n 30 || true)
               if [ -z "$EXCERPT" ]; then
                 EXCERPT=$(tail -n 30 "$LATEST_LOG" || true)
               fi
