@@ -42,7 +42,7 @@ class FileDetector(private val contentResolver: ContentResolver) {
         }
 
         val extension = displayName.substringAfterLast('.', missingDelimiterValue = "").lowercase()
-        val header = readHeaderBytes(uri, maxBytes = 32)
+        val header = readHeaderBytes(uri, maxBytes = 256)
         val sniffed = SignatureSniffer.sniff(header)
         val resolvedFormat = SignatureSniffer.resolveFormat(extension, declaredMime, sniffed)
 

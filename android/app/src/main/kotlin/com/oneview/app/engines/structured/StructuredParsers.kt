@@ -1,0 +1,662 @@
+package com.oneview.app.engines.structured
+
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import java.io.StringWriter
+import java.nio.charset.Charset
+import javax.xml.transform.OutputKeys
+import javax.xml.transform.TransformerFactory
+import javax.xml.transform.dom.DOMSource
+import javax.xml.transform.stream.StreamResult
+import com.oneview.app.core.io.SafeXmlParser
+
+data class ParsedTableData(
+    val sheetName: String,
+    val rows: List<List<String>>,
+    val maxColumns: Int,
+    val isTruncated: Boolean,
+    val delimiterLabel: String = ","
+)
+
+data class FormattedResult(
+    val content: String,
+    val warning: String? = null
+)
+
+/**
+ * Pure JVM-testable offline parsers, formatters, and HTML sanitizers for:
+ * Markdown, CSV/TSV, JSON, XML, RTF, HTML, and SVG.
+ */
+object StructuredParsers {
+
+    fun escapeHtml(raw: String): String {
+        val sb = StringBuilder(raw.length + 16)
+        for (c in raw) {
+            when (c) {
+                '&' -> sb.append("&amp;")
+                '<' -> sb.append("&lt;")
+                '>' -> sb.append("&gt;")
+                '"' -> sb.append("&quot;")
+                '\'' -> sb.append("&#39;")
+                else -> sb.append(c)
+            }
+        }
+        return sb.toString()
+    }
+
+    /**
+     * Defense-in-depth HTML sanitizer for offline WebView rendering.
+     * Strips script/iframe/object/embed/applet/form/base/meta-refresh elements,
+     * removes inline event handlers (on*), and neutralizes javascript:/vbscript:/file: URLs.
+     * Note: WebView itself also runs with JavaScript disabled, file access disabled,
+     * and network loads blocked.
+     */
+    fun sanitizeHtmlForOfflineView(rawHtml: String): String {
+        var html = rawHtml
+        // Remove dangerous container elements with content
+        val containerTags = listOf("script", "iframe", "object", "embed", "applet", "noscript", "base", "form")
+        for (tag in containerTags) {
+            html = Regex("""<$tag\b[^>]*>.*?</$tag>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+                .replace(html, "")
+            html = Regex("""<$tag\b[^>]*/>""", RegexOption.IGNORE_CASE).replace(html, "")
+            html = Regex("""<$tag\b[^>]*>""", RegexOption.IGNORE_CASE).replace(html, "")
+        }
+        // Remove meta refresh / CSP overrides
+        html = Regex("""<meta\b[^>]*http-equiv\s*=\s*["']?(?:refresh|content-security-policy)["']?[^>]*>""", RegexOption.IGNORE_CASE)
+            .replace(html, "")
+        // Remove inline event handler attributes (onclick, onload, onerror, etc.)
+        html = Regex("""\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", RegexOption.IGNORE_CASE)
+            .replace(html, "")
+        // Remove dangerous URI schemes in href / src / xlink:href / action / poster
+        html = Regex("""(\b(?:href|src|xlink:href|action|poster)\s*=\s*["']?)\s*(?:javascript|vbscript|file):[^"'\s>]*""", RegexOption.IGNORE_CASE)
+            .replace(html, "$1#blocked")
+        return html
+    }
+
+    /**
+     * Defense-in-depth SVG sanitizer: strips <script>, <foreignObject>, on* handlers, and external links.
+     */
+    fun sanitizeSvgForOfflineView(rawSvg: String): String {
+        var svg = rawSvg
+        for (tag in listOf("script", "foreignObject")) {
+            svg = Regex("""<$tag\b[^>]*>.*?</$tag>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+                .replace(svg, "")
+            svg = Regex("""<$tag\b[^>]*/>""", RegexOption.IGNORE_CASE).replace(svg, "")
+        }
+        svg = Regex("""\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", RegexOption.IGNORE_CASE)
+            .replace(svg, "")
+        svg = Regex("""(\b(?:href|xlink:href)\s*=\s*["']?)\s*(?:javascript|vbscript|http|https|file):[^"'\s>]*""", RegexOption.IGNORE_CASE)
+            .replace(svg, "$1#")
+        return svg
+    }
+
+    /**
+     * Wraps body HTML in a clean, adaptive light/dark offline reader shell with strict CSP.
+     */
+    fun wrapOfflineHtmlDocument(
+        bodyHtml: String,
+        isDarkTheme: Boolean,
+        fontSizePx: Int = 16,
+        title: String = "Document",
+        extraCss: String = ""
+    ): String {
+        val bg = if (isDarkTheme) "#0B0F1A" else "#FFFFFF"
+        val fg = if (isDarkTheme) "#E8ECF4" else "#111827"
+        val muted = if (isDarkTheme) "#94A3B8" else "#64748B"
+        val surface = if (isDarkTheme) "#131A2C" else "#F1F5F9"
+        val border = if (isDarkTheme) "#243049" else "#CBD5E1"
+        val accent = if (isDarkTheme) "#60A5FA" else "#2563EB"
+        return """
+            <!doctype html>
+            <html>
+            <head>
+              <meta charset="utf-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+              <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:;">
+              <title>${escapeHtml(title)}</title>
+              <style>
+                * { box-sizing: border-box; }
+                body {
+                  margin: 0;
+                  padding: 18px 20px 48px 20px;
+                  background: $bg;
+                  color: $fg;
+                  font-family: -apple-system, Roboto, "Segoe UI", sans-serif;
+                  font-size: ${fontSizePx}px;
+                  line-height: 1.62;
+                  word-wrap: break-word;
+                  overflow-wrap: anywhere;
+                }
+                h1, h2, h3, h4, h5, h6 { line-height: 1.28; margin: 1.2em 0 0.5em 0; font-weight: 700; }
+                h1 { font-size: 1.65em; }
+                h2 { font-size: 1.38em; border-bottom: 1px solid $border; padding-bottom: 0.25em; }
+                h3 { font-size: 1.18em; }
+                p { margin: 0.7em 0; }
+                a { color: $accent; text-decoration: underline; }
+                blockquote {
+                  margin: 0.9em 0;
+                  padding: 0.5em 1em;
+                  border-left: 3px solid $accent;
+                  background: $surface;
+                  color: $muted;
+                  border-radius: 0 8px 8px 0;
+                }
+                code {
+                  font-family: ui-monospace, Menlo, monospace;
+                  font-size: 0.9em;
+                  background: $surface;
+                  padding: 0.12em 0.35em;
+                  border-radius: 5px;
+                }
+                pre {
+                  background: $surface;
+                  border: 1px solid $border;
+                  border-radius: 10px;
+                  padding: 12px 14px;
+                  overflow-x: auto;
+                }
+                pre code { background: transparent; padding: 0; }
+                table {
+                  width: 100%;
+                  border-collapse: collapse;
+                  margin: 1em 0;
+                  display: block;
+                  overflow-x: auto;
+                }
+                th, td {
+                  border: 1px solid $border;
+                  padding: 8px 10px;
+                  text-align: left;
+                  vertical-align: top;
+                }
+                th { background: $surface; font-weight: 600; }
+                img { max-width: 100%; height: auto; border-radius: 8px; display: block; margin: 0.8em auto; }
+                hr { border: none; border-top: 1px solid $border; margin: 1.5em 0; }
+                ul, ol { padding-left: 1.4em; margin: 0.6em 0; }
+                li { margin: 0.25em 0; }
+                .ov-note {
+                  font-size: 0.82em;
+                  color: $muted;
+                  background: $surface;
+                  border: 1px solid $border;
+                  border-radius: 8px;
+                  padding: 8px 12px;
+                  margin-bottom: 14px;
+                }
+                $extraCss
+              </style>
+            </head>
+            <body>$bodyHtml</body>
+            </html>
+        """.trimIndent()
+    }
+
+    /**
+     * Wraps an SVG cleanly in a centered, zoomable offline WebView canvas.
+     */
+    fun wrapOfflineSvgDocument(rawSvg: String, isDarkCanvas: Boolean, title: String): String {
+        val safeSvg = sanitizeSvgForOfflineView(rawSvg)
+        val bg = if (isDarkCanvas) "#0B0F1A" else "#FFFFFF"
+        val fg = if (isDarkCanvas) "#E8ECF4" else "#111827"
+        return """
+            <!doctype html>
+            <html>
+            <head>
+              <meta charset="utf-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=8.0, user-scalable=yes">
+              <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline';">
+              <title>${escapeHtml(title)}</title>
+              <style>
+                html, body {
+                  margin: 0; padding: 0; width: 100%; height: 100%;
+                  background: $bg; color: $fg;
+                  display: flex; align-items: center; justify-content: center;
+                }
+                svg { max-width: 96vw; max-height: 96vh; width: auto; height: auto; }
+              </style>
+            </head>
+            <body>$safeSvg</body>
+            </html>
+        """.trimIndent()
+    }
+
+    /**
+     * Pure-Kotlin Markdown to safe HTML converter supporting headings, bold/italic/strikethrough,
+     * inline code, fenced code blocks, blockquotes, lists, task items, horizontal rules, tables, and safe links.
+     */
+    fun markdownToHtml(markdown: String): String {
+        val lines = markdown.replace("\r\n", "\n").replace('\r', '\n').split('\n')
+        val out = StringBuilder()
+        var i = 0
+        var inCodeBlock = false
+        val codeBuffer = StringBuilder()
+        var listType: String? = null // "ul" or "ol"
+
+        fun closeList() {
+            if (listType != null) {
+                out.append("</$listType>\n")
+                listType = null
+            }
+        }
+
+        while (i < lines.size) {
+            val line = lines[i]
+            val trimmed = line.trim()
+
+            if (trimmed.startsWith("```")) {
+                closeList()
+                if (inCodeBlock) {
+                    out.append("<pre><code>").append(escapeHtml(codeBuffer.toString().trimEnd('\n'))).append("</code></pre>\n")
+                    codeBuffer.clear()
+                    inCodeBlock = false
+                } else {
+                    inCodeBlock = true
+                }
+                i++
+                continue
+            }
+
+            if (inCodeBlock) {
+                codeBuffer.append(line).append('\n')
+                i++
+                continue
+            }
+
+            if (trimmed.isEmpty()) {
+                closeList()
+                i++
+                continue
+            }
+
+            // Horizontal rule
+            if (Regex("""^(-{3,}|\*{3,}|_{3,})$""").matches(trimmed)) {
+                closeList()
+                out.append("<hr/>\n")
+                i++
+                continue
+            }
+
+            // ATX Heading
+            val headingMatch = Regex("""^(#{1,6})\s+(.*)$""").matchEntire(trimmed)
+            if (headingMatch != null) {
+                closeList()
+                val level = headingMatch.groupValues[1].length
+                out.append("<h$level>").append(formatInlineMarkdown(headingMatch.groupValues[2])).append("</h$level>\n")
+                i++
+                continue
+            }
+
+            // GFM Table
+            if (trimmed.contains('|') && i + 1 < lines.size &&
+                Regex("""^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?$""").matches(lines[i + 1].trim())
+            ) {
+                closeList()
+                val headerCells = splitMarkdownTableRow(trimmed)
+                out.append("<table><thead><tr>")
+                for (c in headerCells) out.append("<th>").append(formatInlineMarkdown(c)).append("</th>")
+                out.append("</tr></thead><tbody>")
+                i += 2
+                while (i < lines.size && lines[i].trim().contains('|') && lines[i].trim().isNotEmpty()) {
+                    val cells = splitMarkdownTableRow(lines[i].trim())
+                    out.append("<tr>")
+                    for (c in cells) out.append("<td>").append(formatInlineMarkdown(c)).append("</td>")
+                    out.append("</tr>")
+                    i++
+                }
+                out.append("</tbody></table>\n")
+                continue
+            }
+
+            // Blockquote
+            if (trimmed.startsWith(">")) {
+                closeList()
+                val quoteLines = mutableListOf<String>()
+                while (i < lines.size && lines[i].trim().startsWith(">")) {
+                    quoteLines.add(lines[i].trim().removePrefix(">").trimStart())
+                    i++
+                }
+                out.append("<blockquote>").append(quoteLines.joinToString("<br/>") { formatInlineMarkdown(it) }).append("</blockquote>\n")
+                continue
+            }
+
+            // Unordered or task list
+            val ulMatch = Regex("""^[-*+]\s+(.*)$""").matchEntire(trimmed)
+            if (ulMatch != null) {
+                if (listType != "ul") {
+                    closeList()
+                    out.append("<ul>\n")
+                    listType = "ul"
+                }
+                val itemText = ulMatch.groupValues[1]
+                val rendered = when {
+                    itemText.startsWith("[x] ", ignoreCase = true) -> "&#9745; " + formatInlineMarkdown(itemText.substring(4))
+                    itemText.startsWith("[ ] ") -> "&#9744; " + formatInlineMarkdown(itemText.substring(4))
+                    else -> formatInlineMarkdown(itemText)
+                }
+                out.append("<li>").append(rendered).append("</li>\n")
+                i++
+                continue
+            }
+
+            // Ordered list
+            val olMatch = Regex("""^\d+[.)]\s+(.*)$""").matchEntire(trimmed)
+            if (olMatch != null) {
+                if (listType != "ol") {
+                    closeList()
+                    out.append("<ol>\n")
+                    listType = "ol"
+                }
+                out.append("<li>").append(formatInlineMarkdown(olMatch.groupValues[1])).append("</li>\n")
+                i++
+                continue
+            }
+
+            closeList()
+            out.append("<p>").append(formatInlineMarkdown(line)).append("</p>\n")
+            i++
+        }
+
+        if (inCodeBlock) {
+            out.append("<pre><code>").append(escapeHtml(codeBuffer.toString().trimEnd('\n'))).append("</code></pre>\n")
+        }
+        closeList()
+        return out.toString()
+    }
+
+    private fun splitMarkdownTableRow(row: String): List<String> =
+        row.trim().trim('|').split('|').map { it.trim() }
+
+    private fun formatInlineMarkdown(raw: String): String {
+        var s = escapeHtml(raw)
+        // Inline code protected by placeholder tokens
+        val codeTokens = mutableListOf<String>()
+        s = Regex("""`([^`]+)`""").replace(s) { m ->
+            val idx = codeTokens.size
+            codeTokens.add("<code>${m.groupValues[1]}</code>")
+            "\u0000CODE$idx\u0000"
+        }
+        // Safe links [label](url) — allow only http/https/mailto/#
+        s = Regex("""\[([^\]]+)\]\(([^)\s]+)\)""").replace(s) { m ->
+            val label = m.groupValues[1]
+            val url = m.groupValues[2]
+            val safe = url.startsWith("https://") || url.startsWith("http://") ||
+                url.startsWith("mailto:") || url.startsWith("#")
+            if (safe) """<a href="$url">$label</a>""" else label
+        }
+        // Bold + italic
+        s = Regex("""\*\*\*([^*]+)\*\*\*""").replace(s, "<strong><em>$1</em></strong>")
+        s = Regex("""\*\*([^*]+)\*\*""").replace(s, "<strong>$1</strong>")
+        s = Regex("""__([^_]+)__""").replace(s, "<strong>$1</strong>")
+        s = Regex("""(?<!\*)\*([^*]+)\*(?!\*)""").replace(s, "<em>$1</em>")
+        s = Regex("""~~([^~]+)~~""").replace(s, "<del>$1</del>")
+        // Restore inline code
+        for ((idx, html) in codeTokens.withIndex()) {
+            s = s.replace("\u0000CODE$idx\u0000", html)
+        }
+        return s
+    }
+
+    /**
+     * RFC 4180 CSV/TSV parser with delimiter auto-detection (tab, comma, semicolon),
+     * quoted field escaping (""), embedded newlines, and bounded row/column safety caps.
+     */
+    fun parseCsvTable(
+        rawText: String,
+        preferredDelimiter: Char? = null,
+        sheetName: String = "Table",
+        maxRows: Int = 2_000,
+        maxCols: Int = 64
+    ): ParsedTableData {
+        val text = if (rawText.startsWith('\uFEFF')) rawText.substring(1) else rawText
+        val delimiter = preferredDelimiter ?: detectDelimiter(text)
+        val rows = mutableListOf<List<String>>()
+        var currentRow = mutableListOf<String>()
+        val field = StringBuilder()
+        var inQuotes = false
+        var truncated = false
+        var i = 0
+
+        while (i < text.length) {
+            val ch = text[i]
+            if (inQuotes) {
+                if (ch == '"') {
+                    if (i + 1 < text.length && text[i + 1] == '"') {
+                        field.append('"')
+                        i += 2
+                        continue
+                    } else {
+                        inQuotes = false
+                    }
+                } else {
+                    field.append(ch)
+                }
+            } else {
+                when (ch) {
+                    '"' -> inQuotes = true
+                    delimiter -> {
+                        if (currentRow.size < maxCols) currentRow.add(field.toString())
+                        else truncated = true
+                        field.clear()
+                    }
+                    '\r', '\n' -> {
+                        if (ch == '\r' && i + 1 < text.length && text[i + 1] == '\n') i++
+                        if (currentRow.size < maxCols) currentRow.add(field.toString())
+                        field.clear()
+                        if (currentRow.any { it.isNotEmpty() } || rows.isNotEmpty()) {
+                            rows.add(currentRow)
+                            if (rows.size >= maxRows) {
+                                truncated = i + 1 < text.length
+                                currentRow = mutableListOf()
+                                break
+                            }
+                        }
+                        currentRow = mutableListOf()
+                    }
+                    else -> field.append(ch)
+                }
+            }
+            i++
+        }
+
+        if (field.isNotEmpty() || currentRow.isNotEmpty()) {
+            if (currentRow.size < maxCols) currentRow.add(field.toString())
+            if (rows.size < maxRows) rows.add(currentRow) else truncated = true
+        }
+
+        val maxDetectedCols = rows.maxOfOrNull { it.size } ?: 0
+        val delimLabel = when (delimiter) {
+            '\t' -> "Tab (TSV)"
+            ';' -> "Semicolon (;)"
+            else -> "Comma (,)"
+        }
+        return ParsedTableData(
+            sheetName = sheetName,
+            rows = rows,
+            maxColumns = maxDetectedCols,
+            isTruncated = truncated,
+            delimiterLabel = delimLabel
+        )
+    }
+
+    private fun detectDelimiter(text: String): Char {
+        val sample = text.lineSequence().take(5).joinToString("\n")
+        val tabs = sample.count { it == '\t' }
+        val commas = sample.count { it == ',' }
+        val semis = sample.count { it == ';' }
+        return when {
+            tabs > commas && tabs > semis -> '\t'
+            semis > commas && semis > 0 -> ';'
+            else -> ','
+        }
+    }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    private val prettyJson = Json {
+        prettyPrint = true
+        prettyPrintIndent = "  "
+    }
+
+    fun formatJson(raw: String): FormattedResult {
+        return try {
+            val element: JsonElement = prettyJson.parseToJsonElement(raw)
+            FormattedResult(prettyJson.encodeToString(JsonElement.serializer(), element))
+        } catch (t: Throwable) {
+            FormattedResult(raw, warning = "Invalid JSON syntax: ${t.message?.lineSequence()?.firstOrNull() ?: "parse error"}")
+        }
+    }
+
+    fun formatXml(raw: String): FormattedResult {
+        return try {
+            val doc = SafeXmlParser.parse(raw.toByteArray(Charsets.UTF_8), namespaceAware = false)
+            val tf = TransformerFactory.newInstance()
+            runCatching { tf.setFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true) }
+            val transformer = tf.newTransformer().apply {
+                setOutputProperty(OutputKeys.INDENT, "yes")
+                setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "no")
+                setOutputProperty("{http://xml.apache.org/xslt}indent-amount", "2")
+            }
+            val writer = StringWriter()
+            transformer.transform(DOMSource(doc), StreamResult(writer))
+            FormattedResult(writer.toString())
+        } catch (t: Throwable) {
+            FormattedResult(raw, warning = "XML formatting fallback: ${t.message?.lineSequence()?.firstOrNull() ?: "malformed XML"}")
+        }
+    }
+
+    /**
+     * Pure-Kotlin RTF reader converting formatting groups (\b, \i, \ul, \par, \line, \tab,
+     * \'xx Windows-1252 escapes, and \uN? Unicode escapes) into safe offline HTML while skipping
+     * metadata/destination groups (\fonttbl, \colortbl, \stylesheet, \info, \pict, \*\...).
+     */
+    fun rtfToHtml(rawRtf: String): String {
+        val cp1252 = runCatching { Charset.forName("windows-1252") }.getOrDefault(Charsets.ISO_8859_1)
+        data class State(val bold: Boolean = false, val italic: Boolean = false, val underline: Boolean = false, val skip: Boolean = false)
+        val stack = ArrayDeque<State>()
+        var state = State()
+        val out = StringBuilder("<p>")
+        var i = 0
+        val skipDestinations = setOf(
+            "fonttbl", "colortbl", "stylesheet", "info", "pict", "object",
+            "header", "footer", "fldinst", "listtable", "listoverridetable", "revtbl", "themedata", "colorschememapping"
+        )
+
+        fun openStyle(prev: State, next: State) {
+            if (prev.underline && !next.underline) out.append("</u>")
+            if (prev.italic && !next.italic) out.append("</em>")
+            if (prev.bold && !next.bold) out.append("</strong>")
+            if (!prev.bold && next.bold) out.append("<strong>")
+            if (!prev.italic && next.italic) out.append("<em>")
+            if (!prev.underline && next.underline) out.append("<u>")
+        }
+
+        while (i < rawRtf.length) {
+            when (val ch = rawRtf[i]) {
+                '{' -> {
+                    stack.addLast(state)
+                    i++
+                }
+                '}' -> {
+                    if (stack.isNotEmpty()) {
+                        val prev = state
+                        state = stack.removeLast()
+                        if (!prev.skip && !state.skip) openStyle(prev, state)
+                    }
+                    i++
+                }
+                '\\' -> {
+                    if (i + 1 >= rawRtf.length) break
+                    val next = rawRtf[i + 1]
+                    when {
+                        next == '\\' || next == '{' || next == '}' -> {
+                            if (!state.skip) out.append(escapeHtml(next.toString()))
+                            i += 2
+                        }
+                        next == '*' -> {
+                            state = state.copy(skip = true)
+                            i += 2
+                        }
+                        next == '\'' && i + 3 < rawRtf.length -> {
+                            val hex = rawRtf.substring(i + 2, i + 4)
+                            val byteVal = hex.toIntOrNull(16)
+                            if (!state.skip && byteVal != null) {
+                                val decoded = String(byteArrayOf(byteVal.toByte()), cp1252)
+                                out.append(escapeHtml(decoded))
+                            }
+                            i += 4
+                        }
+                        next == '\n' || next == '\r' -> {
+                            if (!state.skip) out.append("</p><p>")
+                            i += 2
+                        }
+                        next.isLetter() -> {
+                            var j = i + 1
+                            while (j < rawRtf.length && rawRtf[j].isLetter()) j++
+                            val word = rawRtf.substring(i + 1, j)
+                            var k = j
+                            if (k < rawRtf.length && (rawRtf[k] == '-' || rawRtf[k].isDigit())) {
+                                if (rawRtf[k] == '-') k++
+                                while (k < rawRtf.length && rawRtf[k].isDigit()) k++
+                            }
+                            val param = if (k > j) rawRtf.substring(j, k).toIntOrNull() else null
+                            if (k < rawRtf.length && rawRtf[k] == ' ') k++
+
+                            if (word in skipDestinations) {
+                                state = state.copy(skip = true)
+                            } else if (!state.skip) {
+                                val prev = state
+                                when (word) {
+                                    "par", "pard" -> if (word == "par") out.append("</p><p>")
+                                    "line" -> out.append("<br/>")
+                                    "tab" -> out.append("&emsp;")
+                                    "b" -> {
+                                        state = state.copy(bold = (param ?: 1) != 0)
+                                        openStyle(prev, state)
+                                    }
+                                    "i" -> {
+                                        state = state.copy(italic = (param ?: 1) != 0)
+                                        openStyle(prev, state)
+                                    }
+                                    "ul" -> {
+                                        state = state.copy(underline = (param ?: 1) != 0)
+                                        openStyle(prev, state)
+                                    }
+                                    "ulnone" -> {
+                                        state = state.copy(underline = false)
+                                        openStyle(prev, state)
+                                    }
+                                    "u" -> {
+                                        if (param != null) {
+                                            val code = if (param < 0) param + 65536 else param
+                                            out.append(escapeHtml(code.toChar().toString()))
+                                        }
+                                        // Skip fallback character (usually '?')
+                                        if (k < rawRtf.length && rawRtf[k] != '\\' && rawRtf[k] != '{' && rawRtf[k] != '}') {
+                                            k++
+                                        }
+                                    }
+                                    "plain" -> {
+                                        state = state.copy(bold = false, italic = false, underline = false)
+                                        openStyle(prev, state)
+                                    }
+                                }
+                            }
+                            i = k
+                        }
+                        else -> i += 2
+                    }
+                }
+                '\r', '\n' -> i++
+                else -> {
+                    if (!state.skip) out.append(escapeHtml(ch.toString()))
+                    i++
+                }
+            }
+        }
+        openStyle(state, State())
+        out.append("</p>")
+        return out.toString()
+            .replace(Regex("""<p>\s*</p>"""), "")
+            .ifBlank { "<p>(Empty RTF document)</p>" }
+    }
+}

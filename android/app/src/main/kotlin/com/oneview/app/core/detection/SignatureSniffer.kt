@@ -76,6 +76,40 @@ object SignatureSniffer {
             return SignatureMatch("application/x-ole-storage", "Legacy Office container (OLE2)")
         }
 
+        if (bytes.size >= 2 && bytes[0] == 0x1F.toByte() && bytes[1] == 0x8B.toByte()) {
+            return SignatureMatch("application/gzip", "GZIP archive")
+        }
+
+        if (bytes.size >= 6 &&
+            bytes[0] == 0x52.toByte() && bytes[1] == 0x61.toByte() &&
+            bytes[2] == 0x72.toByte() && bytes[3] == 0x21.toByte() &&
+            bytes[4] == 0x1A.toByte() && bytes[5] == 0x07.toByte()
+        ) {
+            return SignatureMatch("application/vnd.rar", "RAR archive")
+        }
+
+        if (bytes.size >= 6 &&
+            bytes[0] == 0x37.toByte() && bytes[1] == 0x7A.toByte() &&
+            bytes[2] == 0xBC.toByte() && bytes[3] == 0xAF.toByte() &&
+            bytes[4] == 0x27.toByte() && bytes[5] == 0x1C.toByte()
+        ) {
+            return SignatureMatch("application/x-7z-compressed", "7-Zip archive")
+        }
+
+        if (bytes.size >= 5) {
+            val headAscii = bytes.take(256).toByteArray().toString(Charsets.UTF_8).trimStart('\uFEFF', ' ', '\t', '\r', '\n')
+            val headLower = headAscii.lowercase()
+            if (headLower.startsWith("{\\rtf")) {
+                return SignatureMatch("application/rtf", "RTF document")
+            }
+            if (headLower.startsWith("<svg") || (headLower.startsWith("<?xml") && headLower.contains("<svg"))) {
+                return SignatureMatch("image/svg+xml", "SVG vector image")
+            }
+            if (headLower.startsWith("<!doctype html") || headLower.startsWith("<html")) {
+                return SignatureMatch("text/html", "HTML document")
+            }
+        }
+
         return null
     }
 
@@ -90,9 +124,15 @@ object SignatureSniffer {
 
         return when {
             sniffed?.mimeType == "application/pdf" -> FormatRegistry.findById("pdf")
+            sniffed?.mimeType == "image/svg+xml" -> FormatRegistry.findById("markdown_html_svg_rtf")
+            sniffed?.mimeType == "text/html" -> FormatRegistry.findById("markdown_html_svg_rtf")
+            sniffed?.mimeType == "application/rtf" -> FormatRegistry.findById("markdown_html_svg_rtf")
             sniffed?.mimeType?.startsWith("image/") == true -> FormatRegistry.findById("raster_image")
             sniffed?.mimeType == "application/zip" -> byExt ?: byMime ?: FormatRegistry.findById("archive_zip")
-            sniffed?.mimeType == "application/x-ole-storage" -> byExt ?: byMime ?: FormatRegistry.findById("ms_word")
+            sniffed?.mimeType == "application/gzip" -> byExt ?: byMime ?: FormatRegistry.findById("archive_zip")
+            sniffed?.mimeType == "application/vnd.rar" || sniffed?.mimeType == "application/x-7z-compressed" ->
+                FormatRegistry.findById("archive_proprietary")
+            sniffed?.mimeType == "application/x-ole-storage" -> byExt ?: byMime ?: FormatRegistry.findById("legacy_office")
             else -> byExt ?: byMime ?: bySniff
         }
     }

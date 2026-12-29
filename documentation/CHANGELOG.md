@@ -1,5 +1,24 @@
 # ONEVIEW — Changelog
 
+## 0.2.0 — Milestone 2 Offline Document Engines (2026-12-29, Pending CI Verification)
+### Added (Pure Kotlin — Zero New External Dependencies)
+- **Safe Offline Parsing Layer (`SafeZipReader.kt`, `SafeXmlParser.kt`):** Added safe archive path confinement, streaming byte/entry caps, POSIX/USTAR TAR & GZIP-TAR listing, entity-safe DOM XML parsing (JVM & Android ART compatible), and namespace-safe relationship attribute lookup (`attrRel`).
+- **Office & OpenDocument (`OfficeParsers.kt`, `OfficeDocumentEngine.kt`):** Basic offline Level 1 views for **DOCX/DOCM/DOTX**, **XLSX/XLSM/XLTX** (multi-sheet tabs, shared/inline strings, booleans, cached formula values, row filtering), **PPTX/PPTM/PPSX** (paged slides, tables, embedded images, speaker notes), **ODT**, **ODS** (safe repeat caps), and **ODP**. Encrypted Office containers return an honest password-required message.
+- **EPUB 2/3 (`EpubParser.kt`, `EpubDocumentEngine.kt`):** Offline chapter reader with NCX/NAV Table of Contents, saved reading position, font-size control, bounded local image inlining (2 MB cap), and honest DRM detection.
+- **Rich Web & Markup (`RichWebDocumentEngine.kt`, `StructuredParsers.kt`):** Offline sanitized rendering for **Markdown, HTML/XHTML, SVG, and RTF** inside a locked-down `SandboxedOfflineWebView` (JavaScript, network, and file access disabled) with a Raw Source toggle.
+- **Enhanced Structured Text (`TextDocumentEngine.kt`):** Interactive RFC-4180 **CSV/TSV** table view (auto delimiter detection, Table/Source toggle, 2,000 × 64 cap), **JSON** pretty-printing with invalid warnings, and **XML** formatting with safe raw fallback.
+- **Safe Archive Browser (`ArchiveDocumentEngine.kt`):** Streaming browser for **ZIP, CBZ, JAR, TAR, GZ, and TGZ** with search and bounded inline text/image previews inside ZIP/CBZ.
+- **Adaptive Viewer UI & Manifest (`RichViewerComponents.kt`, `ViewerScreen.kt`, `AndroidManifest.xml`, `FormatRegistry.kt`, `SignatureSniffer.kt`, `FileDetector.kt`):** Scoped `ACTION_VIEW`, `ACTION_SEND`, and `ACTION_SEND_MULTIPLE` filters across all newly supported MIME types (zero network or broad storage permissions).
+- **JVM Unit Tests:** Added `SafeZipAndXmlTest.kt`, `StructuredParsersTest.kt`, `EpubParserTest.kt`, and `OfficeParsersTest.kt`, and updated `FormatRegistryTest.kt` and `SignatureSnifferTest.kt`.
+
+### Fixed
+- **Pre-CI Static Audit (`StructuredParsersTest.kt`):** Caught and fixed a Kotlin raw-string triple-quote terminator collision on line 40 (`"Said ""hi"""`) before pushing to CI.
+- **OOXML Attribute Collision (`OfficeParsers.kt`, `SafeXmlParser.kt`):** Fixed `<p:sldId id="256" r:id="rId1"/>` relationship lookup using `attrRel`.
+
+### Still Level 0 / Pending
+- Legacy binary Office (`.doc`, `.dot`, `.xls`, `.xlt`, `.xlsb`, `.ppt`, `.pps`), `.odg`/`.odf`, and `.rar`/`.7z` remain honestly unsupported (Level 0).
+- Milestone 2 compilation, unit tests, lint, and rebuilt APK are **pending GitHub Actions sync & CI run** on `angel1237ik-hash/ONEVIEW-Android`. Device/emulator testing remains blocked without a physical device or emulator.
+
 ## 0.1.3 — Milestone 1.3 Wrapper Generation, KSP Audit & CI Hardening (2026-12-29)
 ### Fixed / Verified
 - **Genuine Gradle Wrapper Committed:** Generated and verified `android/gradlew`, `android/gradlew.bat`, `android/gradle/wrapper/gradle-wrapper.jar` (48,462 bytes, SHA-256 `497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7`), and `android/gradle/wrapper/gradle-wrapper.properties` (Gradle `9.6.0`, dist SHA-256 `bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01`). Verified `./gradlew --version` and `./gradlew projects` (`BUILD SUCCESSFUL`).
@@ -8,6 +27,7 @@
 - **Static Check:** Verified Kotlin package headers, zero unmatched braces/parens across all `.kt` files, all `@string`/`@color`/`@drawable`/`@mipmap`/`@style` references, and zero `INTERNET` / `MANAGE_EXTERNAL_STORAGE` permissions.
 
 ### Added / Changed
+- **Full Green Android CI (`#52575227593`, commit `6d44c0d`):** Passed all 14 build/verification steps (`compileDebugKotlin` 38s, `assembleDebug` 37s, `testDebugUnitTest` 7s, `lintDebug` 49s, offline manifest invariant) on `angel1237ik-hash/ONEVIEW-Android` and uploaded **`oneview-debug-apk` (19.1 MB, `sha256:73e45ee8...`)** and **`oneview-android-reports` (75 KB)**.
 - **CI Run `#52571739273` (`bf07105`) Passed Kotlin/KSP/Room:** SDK 36 setup, wrapper validation, `gradlew projects`, and `:app:compileDebugKotlin` (including Room KSP) all passed with zero errors on `ubuntu-latest`.
 - **`compileSdk = 36` AAR Metadata Alignment:** Fixed the 5 `:app:checkDebugAarMetadata` failures (`minCompileSdk=37`) caught in run `#52571739273` by pinning `coreKtx = "1.18.0"`, `lifecycle = "2.10.0"`, and `navigationCompose = "2.9.8"` in `android/gradle/libs.versions.toml` (all verified directly against Google Maven `aar-metadata.properties`).
 - Hardened `.github/workflows/android-ci.yml` with `timeout-minutes: 25`, `permissions: contents: read`, Node 24-native action majors (`checkout@v7`, `setup-java@v6`, `setup-android@v4`, `wrapper-validation@v6`, `setup-gradle@v6`, `upload-artifact@v7`), step-by-step log capture (`android/build-logs/*.log`), expanded `::error::` failure-excerpt annotations, APK size/SHA-256 job summary, offline manifest check, and `if: always()` upload of logs, test reports, and lint reports.

@@ -9,6 +9,8 @@ import com.oneview.app.core.model.DocumentError
 import com.oneview.app.core.model.DocumentMetadata
 import com.oneview.app.core.model.EngineId
 import com.oneview.app.core.model.LoadResult
+import com.oneview.app.engines.structured.ParsedTableData
+import com.oneview.app.engines.structured.StructuredParsers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
@@ -100,10 +102,10 @@ class TextDocumentEngine(
 ) : DocumentEngine {
 
     override val engineId: EngineId = EngineId.TEXT_ENGINE
-    override val displayName: String = "UTF Text Engine"
+    override val displayName: String = "UTF Text & Structured Data Engine"
     override val capabilityLevel: CapabilityLevel = CapabilityLevel.LEVEL_2
     override val supportedExtensions: Set<String> = setOf(
-        "txt", "log", "md", "markdown", "json", "xml", "yaml", "yml", "csv", "tsv", "ini", "cfg", "conf", "rst"
+        "txt", "log", "json", "xml", "xsl", "xsd", "yaml", "yml", "csv", "tsv", "ini", "cfg", "conf", "rst"
     )
     override val isEditable: Boolean = false
 
@@ -120,7 +122,45 @@ class TextDocumentEngine(
                 TextStreamDecoder.decode(input, maxChars = maxChars)
             } ?: return@withContext LoadResult.Failure(DocumentError.FileNotFound(), metadata)
 
-            LoadResult.Success(TextDocumentSession(metadata, decoded.text, decoded.isTruncated))
+            val ext = metadata.extension.lowercase()
+            var formattedText = decoded.text
+            var formatWarning: String? = null
+            var tableData: ParsedTableData? = null
+
+            when {
+                ext == "csv" || metadata.detectedMimeType == "text/csv" -> {
+                    tableData = runCatching {
+                        StructuredParsers.parseCsvTable(decoded.text, sheetName = metadata.displayName)
+                    }.getOrNull()
+                }
+                ext == "tsv" || metadata.detectedMimeType == "text/tab-separated-values" -> {
+                    tableData = runCatching {
+                        StructuredParsers.parseCsvTable(decoded.text, preferredDelimiter = '\t', sheetName = metadata.displayName)
+                    }.getOrNull()
+                }
+                ext == "json" || metadata.detectedMimeType == "application/json" -> {
+                    val res = StructuredParsers.formatJson(decoded.text)
+                    formattedText = res.content
+                    formatWarning = res.warning
+                }
+                ext in setOf("xml", "xsl", "xsd") || metadata.detectedMimeType in setOf("text/xml", "application/xml") -> {
+                    val res = StructuredParsers.formatXml(decoded.text)
+                    formattedText = res.content
+                    formatWarning = res.warning
+                }
+            }
+
+            LoadResult.Success(
+                TextDocumentSession(
+                    metadata = metadata,
+                    text = decoded.text,
+                    formattedText = formattedText,
+                    formatWarning = formatWarning,
+                    tableData = tableData,
+                    isTruncated = decoded.isTruncated,
+                    charsetName = decoded.charsetName
+                )
+            )
         } catch (se: SecurityException) {
             LoadResult.Failure(DocumentError.PermissionDenied(diagnostic = se.message), metadata)
         } catch (fnf: FileNotFoundException) {
@@ -134,7 +174,11 @@ class TextDocumentEngine(
 class TextDocumentSession(
     override val metadata: DocumentMetadata,
     val text: String,
-    val isTruncated: Boolean
+    val isTruncated: Boolean,
+    val formattedText: String = text,
+    val formatWarning: String? = null,
+    val tableData: ParsedTableData? = null,
+    val charsetName: String = "UTF-8"
 ) : DocumentSession {
     override val engineId: EngineId = EngineId.TEXT_ENGINE
     override val pageCount: Int = 1

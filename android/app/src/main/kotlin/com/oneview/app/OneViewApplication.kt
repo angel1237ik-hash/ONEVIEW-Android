@@ -5,14 +5,17 @@ import com.oneview.app.core.database.OneViewDatabase
 import com.oneview.app.core.database.PreferencesStore
 import com.oneview.app.core.detection.FileDetector
 import com.oneview.app.core.routing.DocumentRouter
+import com.oneview.app.engines.archive.ArchiveDocumentEngine
+import com.oneview.app.engines.epub.EpubDocumentEngine
 import com.oneview.app.engines.image.ImageDocumentEngine
+import com.oneview.app.engines.office.OfficeDocumentEngine
 import com.oneview.app.engines.office.OfficeEngineBoundary
 import com.oneview.app.engines.pdf.PdfDocumentEngine
 import com.oneview.app.engines.text.TextDocumentEngine
+import com.oneview.app.engines.web.RichWebDocumentEngine
 
 /**
- * Lightweight manual service container — keeps Milestone 1 free of heavy DI codegen
- * while keeping engine boundaries cleanly injectable for future modules.
+ * Lightweight manual service container hosting all offline-first ONEVIEW engines.
  */
 class OneViewApplication : Application() {
 
@@ -26,7 +29,11 @@ class OneViewApplication : Application() {
             engines = listOf(
                 PdfDocumentEngine(contentResolver, cacheDir),
                 TextDocumentEngine(contentResolver),
+                RichWebDocumentEngine(contentResolver),
                 ImageDocumentEngine(contentResolver),
+                OfficeDocumentEngine(contentResolver),
+                EpubDocumentEngine(contentResolver),
+                ArchiveDocumentEngine(contentResolver),
                 OfficeEngineBoundary()
             )
         )

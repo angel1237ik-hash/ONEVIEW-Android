@@ -24,21 +24,54 @@ class FormatRegistryTest {
     }
 
     @Test
-    fun officeAndOdfFormatsRemainHonestlyLevel0() {
+    fun officeAndOdfModernFormatsResolveToActiveOfficeEngine() {
         listOf("docx", "xlsx", "pptx", "odt", "ods", "odp").forEach { ext ->
             val fmt = FormatRegistry.findByExtension(ext)
             assertNotNull("Expected $ext to be recognized", fmt)
-            assertEquals("Expected $ext to be Level 0", CapabilityLevel.LEVEL_0, fmt?.capabilityLevel)
-            assertEquals(EngineId.OFFICE_BOUNDARY, fmt?.engineId)
+            assertEquals("Expected $ext to be Level 1", CapabilityLevel.LEVEL_1, fmt?.capabilityLevel)
+            assertEquals(EngineId.OFFICE_ENGINE, fmt?.engineId)
         }
     }
 
     @Test
-    fun epubMapsToBoundaryAtLevel0() {
-        val fmt = FormatRegistry.findByMime("application/epub+zip")
-        assertNotNull(fmt)
-        assertEquals(CapabilityLevel.LEVEL_0, fmt?.capabilityLevel)
-        assertEquals(EngineId.EBOOK_BOUNDARY, fmt?.engineId)
+    fun legacyBinaryOfficeAndProprietaryArchivesRemainHonestlyLevel0() {
+        listOf("doc", "xls", "ppt", "xlsb", "odg", "odf").forEach { ext ->
+            val fmt = FormatRegistry.findByExtension(ext)
+            assertNotNull("Expected $ext to be recognized", fmt)
+            assertEquals("Expected $ext to remain Level 0", CapabilityLevel.LEVEL_0, fmt?.capabilityLevel)
+            assertEquals(EngineId.OFFICE_BOUNDARY, fmt?.engineId)
+        }
+        listOf("rar", "7z").forEach { ext ->
+            val fmt = FormatRegistry.findByExtension(ext)
+            assertNotNull("Expected $ext to be recognized", fmt)
+            assertEquals(CapabilityLevel.LEVEL_0, fmt?.capabilityLevel)
+            assertEquals(EngineId.ARCHIVE_BOUNDARY, fmt?.engineId)
+        }
+    }
+
+    @Test
+    fun epubAndArchivesResolveToOfflineEngines() {
+        val epub = FormatRegistry.findByMime("application/epub+zip")
+        assertNotNull(epub)
+        assertEquals(CapabilityLevel.LEVEL_2, epub?.capabilityLevel)
+        assertEquals(EngineId.EBOOK_ENGINE, epub?.engineId)
+
+        listOf("zip", "cbz", "jar", "tar", "gz", "tgz").forEach { ext ->
+            val fmt = FormatRegistry.findByExtension(ext)
+            assertNotNull(fmt)
+            assertEquals(EngineId.ARCHIVE_ENGINE, fmt?.engineId)
+            assertEquals(CapabilityLevel.LEVEL_2, fmt?.capabilityLevel)
+        }
+    }
+
+    @Test
+    fun htmlSvgMarkdownRtfResolveToRichWebEngine() {
+        listOf("html", "htm", "xhtml", "svg", "md", "markdown", "rtf").forEach { ext ->
+            val fmt = FormatRegistry.findByExtension(ext)
+            assertNotNull(fmt)
+            assertEquals(EngineId.HTML_SVG_ENGINE, fmt?.engineId)
+            assertEquals(CapabilityLevel.LEVEL_2, fmt?.capabilityLevel)
+        }
     }
 
     @Test

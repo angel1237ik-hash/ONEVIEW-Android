@@ -1,0 +1,162 @@
+package com.oneview.app.engines.office
+
+import android.content.ContentResolver
+import android.net.Uri
+import com.oneview.app.core.document.DocumentEngine
+import com.oneview.app.core.document.DocumentSession
+import com.oneview.app.core.io.UnsafeArchiveException
+import com.oneview.app.core.model.CapabilityLevel
+import com.oneview.app.core.model.DocumentError
+import com.oneview.app.core.model.DocumentMetadata
+import com.oneview.app.core.model.EngineId
+import com.oneview.app.core.model.LoadResult
+import com.oneview.app.engines.structured.StructuredParsers
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.FileNotFoundException
+
+/**
+ * Offline OOXML & OpenDocument engine supporting:
+ * - DOCX, DOCM, DOTX (structured paragraphs, headings, lists, tables, embedded images)
+ * - XLSX, XLSM, XLTX (multi-sheet data tables & cached formula values)
+ * - PPTX, PPTM, PPSX (paged slides, tables, embedded images, speaker notes)
+ * - ODT, ODS, ODP (OpenDocument text, spreadsheet, presentation)
+ *
+ * Legacy binary OLE2 formats (DOC, XLS, PPT, XLSB) remain honestly routed to OfficeEngineBoundary.
+ */
+class OfficeDocumentEngine(
+    private val contentResolver: ContentResolver
+) : DocumentEngine {
+
+    override val engineId: EngineId = EngineId.OFFICE_ENGINE
+    override val displayName: String = "Offline Office & OpenDocument Engine"
+    override val capabilityLevel: CapabilityLevel = CapabilityLevel.LEVEL_1
+    override val supportedExtensions: Set<String> = setOf(
+        "docx", "docm", "dotx",
+        "xlsx", "xlsm", "xltx",
+        "pptx", "pptm", "ppsx",
+        "odt", "ods", "odp"
+    )
+    override val isEditable: Boolean = false
+
+    override fun canHandle(metadata: DocumentMetadata): Boolean =
+        metadata.engineId == EngineId.OFFICE_ENGINE
+
+    override suspend fun open(
+        uri: Uri,
+        metadata: DocumentMetadata,
+        password: String?
+    ): LoadResult<DocumentSession> = withContext(Dispatchers.IO) {
+        try {
+            // Detect encrypted OLE2-wrapped OOXML files (e.g., password-protected .docx/.xlsx/.pptx)
+            if (metadata.detectedMimeType == "application/x-ole-storage") {
+                return@withContext LoadResult.Failure(
+                    DocumentError.PasswordRequired(
+                        userTitle = "Password-protected Office file",
+                        userMessage = "This file appears encrypted (OLE2 container). Password-protected Office documents are not supported offline yet; open it with another office app.",
+                        diagnostic = "ext=${metadata.extension}, signature=${metadata.signatureLabel}"
+                    ),
+                    metadata
+                )
+            }
+
+            val parsed = contentResolver.openInputStream(uri)?.use { stream ->
+                val buffered = stream.buffered()
+                when (metadata.extension.lowercase()) {
+                    "docx", "docm", "dotx" -> OfficeParsers.parseDocx(buffered)
+                    "xlsx", "xlsm", "xltx" -> OfficeParsers.parseXlsx(buffered)
+                    "pptx", "pptm", "ppsx" -> OfficeParsers.parsePptx(buffered)
+                    "odt" -> OfficeParsers.parseOdt(buffered)
+                    "ods" -> OfficeParsers.parseOds(buffered)
+                    "odp" -> OfficeParsers.parseOdp(buffered)
+                    else -> when (metadata.detectedMimeType) {
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> OfficeParsers.parseDocx(buffered)
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" -> OfficeParsers.parseXlsx(buffered)
+                        "application/vnd.openxmlformats-officedocument.presentationml.presentation" -> OfficeParsers.parsePptx(buffered)
+                        "application/vnd.oasis.opendocument.text" -> OfficeParsers.parseOdt(buffered)
+                        "application/vnd.oasis.opendocument.spreadsheet" -> OfficeParsers.parseOds(buffered)
+                        "application/vnd.oasis.opendocument.presentation" -> OfficeParsers.parseOdp(buffered)
+                        else -> throw IllegalArgumentException("Unsupported Office container: ${metadata.extension}")
+                    }
+                }
+            } ?: return@withContext LoadResult.Failure(DocumentError.FileNotFound(), metadata)
+
+            LoadResult.Success(OfficeDocumentSession(metadata, parsed))
+        } catch (enc: OfficeEncryptedException) {
+            LoadResult.Failure(DocumentError.PasswordRequired(userMessage = enc.message ?: "Encrypted document."), metadata)
+        } catch (ua: UnsafeArchiveException) {
+            LoadResult.Failure(
+                DocumentError.CorruptedDocument(
+                    userTitle = "Unsafe document blocked",
+                    userMessage = "This document contains unsafe internal paths and was blocked.",
+                    diagnostic = ua.message
+                ),
+                metadata
+            )
+        } catch (se: SecurityException) {
+            LoadResult.Failure(DocumentError.PermissionDenied(diagnostic = se.message), metadata)
+        } catch (fnf: FileNotFoundException) {
+            LoadResult.Failure(DocumentError.FileNotFound(diagnostic = fnf.message), metadata)
+        } catch (t: Throwable) {
+            LoadResult.Failure(
+                DocumentError.CorruptedDocument(
+                    userMessage = "This Office document could not be parsed safely. It may be corrupted, encrypted, or in an unsupported legacy format.",
+                    diagnostic = t.message
+                ),
+                metadata
+            )
+        }
+    }
+}
+
+class OfficeDocumentSession(
+    override val metadata: DocumentMetadata,
+    val document: ParsedOfficeDocument
+) : DocumentSession {
+    override val engineId: EngineId = EngineId.OFFICE_ENGINE
+    override val pageCount: Int = when (document) {
+        is ParsedOfficeDocument.Deck -> document.slides.size.coerceAtLeast(1)
+        is ParsedOfficeDocument.Workbook -> document.sheets.size.coerceAtLeast(1)
+        is ParsedOfficeDocument.RichHtml -> 1
+    }
+    override val supportsSearch: Boolean = document is ParsedOfficeDocument.Workbook
+    override val supportsPassword: Boolean = false
+
+    fun renderHtmlDocument(isDarkTheme: Boolean, fontSizePx: Int): String {
+        val rich = document as? ParsedOfficeDocument.RichHtml ?: return ""
+        val note = """<div class="ov-note">${StructuredParsers.escapeHtml(rich.fidelityNote)}</div>"""
+        return StructuredParsers.wrapOfflineHtmlDocument(
+            bodyHtml = note + rich.bodyHtml,
+            isDarkTheme = isDarkTheme,
+            fontSizePx = fontSizePx,
+            title = metadata.displayName
+        )
+    }
+
+    fun renderSlideHtml(slideIndex: Int, isDarkTheme: Boolean, fontSizePx: Int): String {
+        val deck = document as? ParsedOfficeDocument.Deck ?: return ""
+        val slide = deck.slides.getOrNull(slideIndex.coerceIn(0, (deck.slides.size - 1).coerceAtLeast(0)))
+            ?: return ""
+        val cardBg = if (isDarkTheme) "#131A2C" else "#FFFFFF"
+        val cardBorder = if (isDarkTheme) "#2A3958" else "#CBD5E1"
+        val extraCss = """
+            .ov-slide {
+              background: $cardBg;
+              border: 1px solid $cardBorder;
+              border-radius: 14px;
+              padding: 22px 24px;
+              min-height: 55vh;
+              box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+            }
+        """.trimIndent()
+        return StructuredParsers.wrapOfflineHtmlDocument(
+            bodyHtml = """<div class="ov-slide">${slide.bodyHtml}</div>""",
+            isDarkTheme = isDarkTheme,
+            fontSizePx = fontSizePx,
+            title = slide.title,
+            extraCss = extraCss
+        )
+    }
+
+    override fun close() = Unit
+}

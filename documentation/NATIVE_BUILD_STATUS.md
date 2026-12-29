@@ -1,28 +1,26 @@
-# ONEVIEW — Native Build Status (Milestone 1.3)
+# ONEVIEW — Native Build Status (Milestone 2 Pending CI)
 
 Last updated: **2026-12-29**
 
-## Genuine Status Summary
+## Last Verified Green CI Baseline (Milestone 1.3 — Run `#52575227593`)
+- **Repository:** `https://github.com/angel1237ik-hash/ONEVIEW-Android` (`main`)
+- **Commit:** `6d44c0d` (`fix(deps): align library versions to resolve AAR metadata conflicts`)
+- **Run:** [`#52575227593`](https://github.com/angel1237ik-hash/ONEVIEW-Android/actions/runs/52575227593) — **PASSED** in 2m 50s (`17:29:48Z` → `17:32:38Z`)
+- **Verified Passing Steps:** SDK 36 setup, Gradle wrapper validation, `gradlew projects`, `compileDebugKotlin` (KSP & Room, 38s), `assembleDebug` (37s), `testDebugUnitTest` (7s), `lintDebug` (49s), offline-first manifest invariant (<1s).
+- **Verified Artifacts:** `oneview-debug-apk` (**19.1 MB**, `sha256:73e45ee8d22d3bed31968a9fe68655f63cf43db490dd46bfb5f98b797a40fdae`), `oneview-android-reports` (**75 KB**).
+
+## Milestone 2 Local Changes Status (NOT Yet Compiled in CI)
 
 | Check | Status | Evidence |
 | :--- | :--- | :--- |
-| Source & resource audit | **PASSED** (`Static review completed`) | All Kotlin files, `AndroidManifest.xml`, adaptive icons, `values/*.xml`, and Gradle scripts verified; no `INTERNET`, `MANAGE_EXTERNAL_STORAGE`, or legacy `kotlin.android`/`kapt` plugins. |
-| Gradle Wrapper | **PASSED** (genuine files committed) | `android/gradlew` (8,656 B), `android/gradlew.bat` (2,848 B), `android/gradle/wrapper/gradle-wrapper.jar` (48,462 B, SHA-256 `497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7`), `gradle-wrapper.properties` pinned to Gradle `9.6.0` (dist SHA-256 `bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01`). Previously verified via `./gradlew --version` and `./gradlew projects` (`BUILD SUCCESSFUL`). |
-| Dependency & metadata resolution | **PASSED** (`Dependency resolution verified`) | Verified POM and `.module` metadata on `dl.google.com` and `repo1.maven.org`. Note: `ksp:2.3.15` embeds `kotlin-stdlib:2.3.20` while `agp:9.5.0` bundles KGP `2.2.10`; KSP `2.2.10-2.0.2` failed AGP 9 `kotlin.sourceSets` validation. |
-| Persistent CI configuration | **PASSED** (live & verified) | Synced to `https://github.com/angel1237ik-hash/ONEVIEW-Android` (`main`, commit `bf07105`). Node 24-native workflow ran end-to-end through SDK 36 setup, wrapper validation, Gradle cache, `gradlew projects`, and `:app:compileDebugKotlin`. |
-| GitHub Actions `:app:compileDebugKotlin` (KSP & Room) | **PASSED** | Run [`#52571739273`](https://github.com/angel1237ik-hash/ONEVIEW-Android/actions/runs/52571739273) (`bf07105`) completed Step 10 in 64s with **zero errors**. |
-| GitHub Actions `:app:assembleDebug` | **FAILED** (fix ready — awaiting push) | Failed at `:app:checkDebugAarMetadata` with **5 issues** (`minCompileSdk=37` vs `compileSdk=36`): `core-ktx:1.20.0`, `core:1.20.0`, `lifecycle-runtime-compose-android:2.11.1`, `lifecycle-viewmodel-compose-android:2.11.1`, `navigation-compose-android:2.10.2`. Fixed in `libs.versions.toml` (`coreKtx=1.18.0`, `lifecycle=2.10.0`, `navigationCompose=2.9.8`). |
-| Unit tests (`:app:testDebugUnitTest`) | **PENDING** | Skipped in run `#52571739273` after Step 11 failed. |
-| Android Lint (`:app:lintDebug`) | **PENDING** | Skipped in run `#52571739273` after Step 11 failed. |
-| Debug APK artifact | **PENDING** | Not generated yet; report artifact `oneview-android-reports` (40,174 B) **was** uploaded in run `#52571739273`. |
+| Kotlin lexer / delimiter / string audit | **PASSED** (`Static review completed`) | Scanned all **41 `.kt` files**; caught and fixed a raw-string triple-quote syntax issue in `StructuredParsersTest.kt` line 40; **0 errors remaining**. |
+| `AndroidManifest.xml` XML & permission audit | **PASSED** (`Static review completed`) | Valid XML; scoped `ACTION_VIEW` (4 groups), `ACTION_SEND`, and `ACTION_SEND_MULTIPLE` filters (91 MIME entries total); zero `INTERNET`, `MANAGE_EXTERNAL_STORAGE`, `READ_EXTERNAL_STORAGE`, or `WRITE_EXTERNAL_STORAGE` `<uses-permission>` entries. |
+| New dependencies added | **NONE** | Pure Kotlin + standard JDK/Android APIs; no Gradle version changes since green run `#52575227593`. |
+| GitHub Actions `:app:compileDebugKotlin` (Milestone 2) | **PENDING SYNC** | Waiting for Milestone 2 changes to be synced to `angel1237ik-hash/ONEVIEW-Android` (`main`). |
+| GitHub Actions `:app:assembleDebug` (Milestone 2) | **PENDING SYNC** | Not claimed passed until CI completes. |
+| GitHub Actions `:app:testDebugUnitTest` (Milestone 2) | **PENDING SYNC** | New tests (`SafeZipAndXmlTest`, `StructuredParsersTest`, `EpubParserTest`, `OfficeParsersTest`) + updated `FormatRegistryTest` and `SignatureSnifferTest` awaiting CI run. |
+| GitHub Actions `:app:lintDebug` (Milestone 2) | **PENDING SYNC** | Not claimed passed until CI completes. |
 | Emulator / physical-device runtime & intent tests | **BLOCKED** | No Android emulator, device, or `adb` available in this environment. |
 
-## Verified Run `#52571739273` Details (`angel1237ik-hash/ONEVIEW-Android`)
-- **Commit:** `bf07105` (`main`, `fix(ci): upgrade GitHub Actions to Node 24 majors`)
-- **Steps 1–10:** **PASSED** (`Set up job`, `Checkout`, `JDK 17`, `Set up Android SDK`, `SDK 36 components`, `Validate Gradle Wrapper`, `Gradle cache`, `Prepare log dir`, `Verify Gradle Wrapper & Projects` [59s], **`Compile Debug Kotlin (includes KSP & Room)` [64s]**).
-- **Step 11:** `Assemble Debug APK` (**FAILED**, `:app:checkDebugAarMetadata` — 5 issues).
-- **Step 15 & 17:** Failure-excerpt annotation emitted cleanly and `oneview-android-reports` uploaded (40,174 B).
-- **Root Cause Verified Directly on Google Maven:** All 5 issues were `minCompileSdk=37` AARs against `compileSdk = 36`. Exact `<= 36` pins applied to `android/gradle/libs.versions.toml`.
-
-## Single Action Needed to Finish Green CI
-Sync the updated `android/gradle/libs.versions.toml` (and `.github/workflows/android-ci.yml`) to `angel1237ik-hash/ONEVIEW-Android` to re-run `assembleDebug`, `testDebugUnitTest`, `lintDebug`, offline manifest check, and `oneview-debug-apk` upload.
+## Note on Exact Test Counts & APK Internal Metrics
+Unauthenticated GitHub artifact downloads require login (`HTTP 401`), so individual JUnit XML test counts and lint warning totals live inside `oneview-android-reports` on each GitHub Actions run page.
