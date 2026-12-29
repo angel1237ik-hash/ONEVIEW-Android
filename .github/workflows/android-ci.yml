@@ -101,9 +101,10 @@ jobs:
       - name: Publish failure summary annotation
         if: failure()
         run: |
-          if [ -d android/app/build/test-results/testDebugUnitTest ]; then
-            python3 - <<'PY' || true
+          python3 - <<'PY' || true
           import glob, os, xml.etree.ElementTree as ET
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+
           failures = []
           for path in sorted(glob.glob("android/app/build/test-results/testDebugUnitTest/TEST-*.xml")):
               try:
@@ -120,8 +121,8 @@ jobs:
                           body = (el.text or "").strip().splitlines()
                           head = " | ".join(line.strip() for line in body[:3] if line.strip())
                           failures.append(f"{cls}.{name}: {msg} ({head})")
+
           if failures:
-              summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
               if summary_path:
                   with open(summary_path, "a", encoding="utf-8") as f:
                       f.write("### Failing JVM Unit Tests\n```text\n")
@@ -131,8 +132,36 @@ jobs:
               joined = "\n".join(failures[:10])[:1800]
               escaped = joined.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
               print(f"::error title=ONEVIEW Unit Test Failures ({len(failures)})::{escaped}")
+
+          lint_errors = []
+          lint_xml = "android/app/build/reports/lint-results-debug.xml"
+          if os.path.isfile(lint_xml):
+              try:
+                  lroot = ET.parse(lint_xml).getroot()
+                  for issue in lroot.findall("issue"):
+                      sev = issue.attrib.get("severity", "")
+                      if sev in ("Error", "Fatal"):
+                          iid = issue.attrib.get("id", "")
+                          msg = issue.attrib.get("message", "")
+                          loc = issue.find("location")
+                          loc_str = ""
+                          if loc is not None:
+                              loc_str = f"{loc.attrib.get('file','')}:{loc.attrib.get('line','')}"
+                          lint_errors.append(f"[{iid}] {loc_str} - {msg}")
+              except Exception:
+                  pass
+
+          if lint_errors:
+              if summary_path:
+                  with open(summary_path, "a", encoding="utf-8") as f:
+                      f.write("### Android Lint Errors\n```text\n")
+                      for line in lint_errors[:25]:
+                          f.write(line + "\n")
+                      f.write("```\n")
+              joined = "\n".join(lint_errors[:12])[:1800]
+              escaped = joined.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print(f"::error title=ONEVIEW Lint Errors ({len(lint_errors)})::{escaped}")
           PY
-          fi
           if [ -d android/build-logs ]; then
             LATEST_LOG=$(ls -1t android/build-logs/*.log 2>/dev/null | head -n 1 || true)
             if [ -n "$LATEST_LOG" ] && [ -f "$LATEST_LOG" ]; then

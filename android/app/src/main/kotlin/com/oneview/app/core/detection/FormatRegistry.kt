@@ -82,7 +82,9 @@ object FormatRegistry {
             category = DocumentCategory.WORD,
             extensions = setOf("docx", "docm", "dotx"),
             mimeTypes = setOf(
-                "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "application/vnd.ms-word.document.macroenabled.12",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.template"
             ),
             detectionStrategy = "ZIP container + extension/MIME",
             engineId = EngineId.OFFICE_ENGINE,
@@ -100,7 +102,9 @@ object FormatRegistry {
             category = DocumentCategory.SPREADSHEET,
             extensions = setOf("xlsx", "xlsm", "xltx"),
             mimeTypes = setOf(
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "application/vnd.ms-excel.sheet.macroenabled.12",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.template"
             ),
             detectionStrategy = "ZIP container + extension/MIME",
             engineId = EngineId.OFFICE_ENGINE,
@@ -118,7 +122,9 @@ object FormatRegistry {
             category = DocumentCategory.PRESENTATION,
             extensions = setOf("pptx", "pptm", "ppsx"),
             mimeTypes = setOf(
-                "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                "application/vnd.ms-powerpoint.presentation.macroenabled.12",
+                "application/vnd.openxmlformats-officedocument.presentationml.slideshow"
             ),
             detectionStrategy = "ZIP container + extension/MIME",
             engineId = EngineId.OFFICE_ENGINE,
