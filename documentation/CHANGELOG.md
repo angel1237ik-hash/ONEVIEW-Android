@@ -1,5 +1,20 @@
 # ONEVIEW — Changelog
 
+## 0.3.0 — Autonomous Android 14 Emulator Validation & P0 PDF Rendering Fix (2026-12-30, Verified CI `#52792307134` & `#52792307162`)
+### Fixed (P0 PDF Rendering + Runtime Validation)
+- **PDF Premature-Close Root Cause (`ViewerScreen.kt`, `PDF-000`, commit `a4a6287bcc`):** Reproduced live on Android 14 (API 34) emulator (`#52785544379`: `PDF opens: 2 | PDF page renders: 0`, blank canvas). `DisposableEffect(activeSession)` captured MutableState `activeSession` rather than its value, causing `null → PdfDocumentSession` to call `.close()` immediately before Page 1 rendered. Captured `val sessionToDispose = activeSession` before `DisposableEffect(sessionToDispose)`.
+- **Non-Seekable `ESPIPE` Pipe & PDF Hardening (`PdfDocumentEngine.kt`, `PdfRenderMath.kt`):** Added `Os.lseek(..., SEEK_CUR)` non-seekable detection + isolated `viewer_tmp/` temp copy fallback (100 MB cap), `CancellationException` preservation + `ClosedPdfSessionException`, `2560 px` GPU dimension cap, OOM width step-down (`960 → 640 → 480 px`), 0-byte copy guard, and `ONEVIEW_PDF` non-sensitive diagnostics.
+
+### Added
+- **Autonomous Emulator & Release CI (`.github/workflows/android-runtime-validation.yml`, `.github/scripts/run-emulator-validation.sh`, `OneViewRuntimeTest.kt`, `TestDocumentProvider.java`):** Headless Android 14 (API 34, Pixel 6) KVM emulator pipeline running `connectedDebugAndroidTest` (6 suites, 42 screenshots, cold start + `meminfo` + logcat) and unsigned R8/resource-shrunk release APK & `.aab` verification.
+- **12 PDF Unit Regression Tests (`PdfRenderMathTest.kt`):** Suite expanded to **11 JVM test classes, 79 `@Test` methods, 33 fixtures**.
+- **Runtime & PDF Reports (`/documentation/`):** `ANDROID_RUNTIME_TEST_REPORT.md`, `PDF_RENDERING_ROOT_CAUSE_REPORT.md`, `PDF_RENDERING_FIX_REPORT.md`, `PDF_COMPATIBILITY_MATRIX.md`, `PDF_REGRESSION_TEST_REPORT.md`, `PDF_RUNTIME_TEST_REPORT.md`, and `PDF_PERFORMANCE_REPORT.md`.
+
+### Verified CI (`dfbc26a834`) & Remaining Limits
+- **CI Build (`#52792307134`, `2m 25s`):** `79/79` JVM unit tests + Lint + `0` binary permissions + live direct-install APK **`20,921,311` bytes** (SHA-256 `b5808f5300be352def926373abcd543efd9b8235c60dfc89885a296c7151e02c`).
+- **CI Runtime & Release (`#52792307162`, `4m 42s`):** `6/6` Android 14 instrumented suites green (`115.496s`, **`17` PDF opens, `21` renders, `42` screenshots / `3.3 MB`, `FATAL EXCEPTION: 0 | ANR: 0`**); R8 unsigned release APK **`1,809,177` bytes** (`bc00d4b3...`, non-debuggable, `0` forbidden permissions) & `.aab` **`4,471,341` bytes** (`0ed978dd...`).
+- **PDF Verdict:** **PDF VERDICT 2** — *PDF rendering functional on Android 14 emulator; original user PDF unavailable (genuine `PDF-000` premature-close defect reproduced & fixed).* API 31/35/36, TalkBack audio, real WhatsApp/Gmail/Telegram apps, and Play release signing await owner/device validation.
+
 ## 0.3.0 — Comprehensive QA Audit & Direct APK Release (2026-12-30, Verified CI `#52774322552`)
 ### Fixed (18/18 QA Audit Defects — See `COMPREHENSIVE_QA_REPORT.md`)
 - **Versioning & Release (`build.gradle.kts`, `.github/workflows/android-ci.yml`):** Bumped `versionCode = 3`, `versionName = "0.3.0"` (`QA-001`); added automated rolling direct-install APK release (`#52772086231` / `#52774322552`) and `Inspect Built APK & Report Counts` binary verification step (`QA-018`).

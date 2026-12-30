@@ -6,7 +6,7 @@ import {useOnlineStatus} from '../../hooks/usePWAInstall';
 export const DIRECT_APK_RELEASE_URL =
   'https://github.com/angel1237ik-hash/ONEVIEW-Android/releases/download/latest-debug/ONEVIEW-latest-debug.apk';
 export const VERIFIED_ACTIONS_RUN_URL =
-  'https://github.com/angel1237ik-hash/ONEVIEW-Android/actions/runs/52774322552';
+  'https://github.com/angel1237ik-hash/ONEVIEW-Android/actions/runs/52792307134';
 
 type InstallModalProps = {
   open: boolean;
@@ -116,7 +116,7 @@ export function InstallAppModal({
               rel="noopener noreferrer"
               className="text-[var(--ov-accent)] hover:underline inline-flex items-center gap-1"
             >
-              <span>CI Run #52774322552</span>
+              <span>CI Run #52792307134</span>
               <ExternalLink size={11} />
             </a>
             .

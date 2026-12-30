@@ -6,7 +6,7 @@ ONEVIEW is a native Android Kotlin + Jetpack Compose application (`com.oneview.a
 
 1. **Download the APK Directly:**
    - **[Download ONEVIEW-latest-debug.apk](https://github.com/angel1237ik-hash/ONEVIEW-Android/releases/download/latest-debug/ONEVIEW-latest-debug.apk)**
-   - Verified live (`HTTP/2 200`, `application/vnd.android.package-archive`, `20,904,696` bytes, SHA-256 `6bb8d834a41ca05d4bfbc2eb6d9cbae6e07f855e5b1b3616bfd246df5f4d187b`) from [GitHub Actions Run `#52774322552`](https://github.com/angel1237ik-hash/ONEVIEW-Android/actions/runs/52774322552) (`2e0d3e6b13`, `v0.3.0` / `versionCode 3`).
+   - Verified live (`HTTP/1.1 200 OK`, `application/vnd.android.package-archive`, `20,921,311` bytes, SHA-256 `b5808f5300be352def926373abcd543efd9b8235c60dfc89885a296c7151e02c`) from [GitHub Actions Run `#52792307134`](https://github.com/angel1237ik-hash/ONEVIEW-Android/actions/runs/52792307134) (`dfbc26a834`, `v0.3.0` / `versionCode 3`), verified on Android 14 (API 34) emulator in [Run `#52792307162`](https://github.com/angel1237ik-hash/ONEVIEW-Android/actions/runs/52792307162).
 
 2. **Install on Your Device:**
    - Tap the downloaded `ONEVIEW-latest-debug.apk` notification or open it from your Downloads folder.

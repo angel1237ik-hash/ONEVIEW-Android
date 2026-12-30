@@ -73,9 +73,11 @@ const ANDROID_TREE_SUMMARY = `android/
             └── resources/fixtures/*
 
 documentation/
+├── ANDROID_RUNTIME_TEST_REPORT.md
+├── PDF_RUNTIME_TEST_REPORT.md
+├── PDF_RENDERING_ROOT_CAUSE_REPORT.md
 ├── PROJECT_STATUS.md
 ├── NATIVE_BUILD_STATUS.md
-├── FINAL_RELEASE_AUDIT.md
 ├── COMPREHENSIVE_QA_REPORT.md
 ├── DIRECT_APK_DOWNLOAD.md
 ├── FORMAT_SUPPORT.md
@@ -172,9 +174,9 @@ export function SettingsScreen({
             <span className="font-mono text-[13px]">/documentation/</span>.
           </p>
           <p className="text-[13px] text-[var(--ov-muted)] leading-relaxed">
-            Verification notice: Native Kotlin compilation, unit tests, Android Lint, and APK
-            packaging run automatically in GitHub Actions. Real-device and emulator acceptance
-            testing still requires an Android device or emulator.
+            Verification notice: Native Kotlin compilation, unit tests, Android Lint, APK/AAB
+            validation, and headless Android 14 (API 34) emulator runtime tests run automatically in
+            GitHub Actions. Physical multi-API and external app share checks remain manual.
           </p>
           <pre className="p-4 rounded-xl bg-[var(--ov-bg)] border border-[var(--ov-divider)] text-[12px] font-mono text-[var(--ov-text)] overflow-x-auto leading-relaxed">
             {ANDROID_TREE_SUMMARY}

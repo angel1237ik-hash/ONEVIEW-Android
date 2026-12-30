@@ -1,25 +1,23 @@
-# ONEVIEW — Native Build Status (QA Audit Verified Green in CI)
+# ONEVIEW — Native Build Status (Verified Green in CI + API 34 Emulator)
 
 Last updated: **2026-12-30**
 
-## Latest Verified Green CI Build (QA Audit — Run `#52774322552`)
+## Latest Verified Green CI Runs (`dfbc26a834`)
 - **Repository & Branch:** `angel1237ik-hash/ONEVIEW-Android` (`main`)
+- **Commit:** `dfbc26a834` (`versionCode = 3`, `versionName = "0.3.0"`)
+- **Build Workflow Run:** [`#52792307134`](https://github.com/angel1237ik-hash/ONEVIEW-Android/actions/runs/52792307134) (`ONEVIEW Android Build`, **`2m 25s`**, all active steps green)
+  - `Run JVM Unit Tests` (**11 test classes, 79 `@Test` methods, 33 fixtures**) — **PASSED**
+  - `Run Android Lint`, `Verify offline-first manifest invariant`, `Inspect Built APK & Report Counts` — **PASSED (`0` forbidden permissions)**
+  - **Direct-Install Raw APK (`HTTP/1.1 200`):** **`20,921,311` bytes**, SHA-256 `b5808f5300be352def926373abcd543efd9b8235c60dfc89885a296c7151e02c`, `178` ZIP entries, `17` DEX files, strictly AndroidX `.so` libs
+  - `oneview-debug-apk` (`19.4 MB`, `sha256:aff123b2...`) & `oneview-android-reports` (`90 KB`, `sha256:9df55133...`)
+- **Runtime & Release Workflow Run:** [`#52792307162`](https://github.com/angel1237ik-hash/ONEVIEW-Android/actions/runs/52792307162) (`ONEVIEW Android Runtime & Release Validation`, **`4m 42s`**, both jobs green)
+  - **Headless Android 14 (API 34, Pixel 6) Emulator:** `6/6` instrumented suites **PASSED** (`115.496s`), **`17` PDF opens (`ESPIPE` pipe incl.), `21` page renders, `42` screenshots (`3.3 MB`), `0` crashes/ANRs**
+  - **Unsigned Release APK & `.aab`:** `app-release-unsigned.apk` (**`1,809,177` bytes**, `sha256:bc00d4b3...`, R8 + resource-shrunk, non-debuggable, `0` forbidden permissions) & `app-release.aab` (**`4,471,341` bytes**, `sha256:0ed978dd...`)
+
+## Prior Verified QA Audit Green CI Build (Run `#52774322552`)
 - **Commit:** `2e0d3e6b13` (`versionCode = 3`, `versionName = "0.3.0"`)
 - **Workflow Run:** [`#52774322552`](https://github.com/angel1237ik-hash/ONEVIEW-Android/actions/runs/52774322552) (Job `163346827283`, duration: **141s / 2m 21s**)
-- **Verified Passing Steps (18/18 active green, failure annotation skipped):**
-  - `Compile Debug Kotlin (includes KSP & Room)` — **PASSED** (`24s`)
-  - `Assemble Debug APK` — **PASSED** (`16s`)
-  - `Run JVM Unit Tests` (**10 test classes, 67 `@Test` methods, 33 fixtures**) — **PASSED** (`4s`)
-  - `Run Android Lint` — **PASSED** (`39s`)
-  - `Verify offline-first manifest invariant` (`0` forbidden permissions in source) — **PASSED** (`0s`)
-  - `Inspect Built APK & Report Counts` (`0` forbidden permissions inside compiled APK binary) — **PASSED** (`0s`)
-  - `Upload Debug APK artifact` — **PASSED** (`2s`)
-  - `Publish direct-install APK release` — **PASSED** (`15s`)
-  - `Upload Build Logs, Test & Lint Reports` — **PASSED** (`1s`)
-- **Verified Direct-Install APK & Artifacts:**
-  - Raw release APK (`HTTP/2 200`): **`20,904,696` bytes** (`application/vnd.android.package-archive`, SHA-256 `6bb8d834a41ca05d4bfbc2eb6d9cbae6e07f855e5b1b3616bfd246df5f4d187b`, 177 ZIP entries, 17 DEX files, only AndroidX `libandroidx.graphics.path.so` & `libdatastore_shared_counter.so`).
-  - `oneview-debug-apk` artifact ZIP: **`20,282,232` bytes** (`sha256:b5c00d6ec918a9998e17ba347eb7e365bd71ec8247d433dd635516b70308300d`)
-  - `oneview-android-reports` artifact ZIP: **`89,962` bytes** (`sha256:0bf3e269dbdcd56bbaf5d1ecddd5beb9f0ba88c984999a726b2751a81b56911d`)
+- **Verified Direct-Install APK:** `20,904,696` bytes (SHA-256 `6bb8d834a41ca05d4bfbc2eb6d9cbae6e07f855e5b1b3616bfd246df5f4d187b`)
 
 ## Prior Verified Green CI Build (Milestone 3 — Run `#52582978341`)
 - **Repository & Branch:** `angel1237ik-hash/ONEVIEW-Android` (`main`)
