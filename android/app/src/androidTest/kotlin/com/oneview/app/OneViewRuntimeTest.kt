@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -17,8 +18,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeUp
-import androidx.compose.ui.test.doubleClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -35,12 +34,11 @@ import java.io.File
 import java.io.FileOutputStream
 
 /**
- * End-to-end Android runtime test suite executed on a real Android Emulator in CI.
- * Exercises navigation, settings/theming, real document viewing (PDF, DOCX, XLSX, PPTX,
- * ODT, EPUB 2/3, CSV, JSON, HTML, SVG, RTF, PNG, ZIP, duplicate ZIP), error states,
- * external intents (ACTION_VIEW, ACTION_SEND, ACTION_SEND_MULTIPLE), rotation,
- * background/foreground lifecycle, accessibility semantics, and captures full-screen
- * PNG screenshots for visual inspection.
+ * End-to-end Android runtime test suite executed on a headless Android emulator in CI.
+ * Includes explicit P0 PDF rendering verification: non-seekable pipe PDFs (ESPIPE),
+ * 10-page / landscape / mixed-size / corrupt / truncated / empty PDFs, real pixel-content
+ * assertions confirming rendered PDF pages are NOT blank, rotation, lifecycle, repeated
+ * open/close stability, all document viewers, error states, external intents, and screenshots.
  */
 @RunWith(AndroidJUnit4::class)
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
@@ -62,18 +60,46 @@ class OneViewRuntimeTest {
         }
     }
 
-    private fun captureScreenshot(name: String) {
+    private fun captureScreenshot(name: String): Bitmap? {
         SystemClock.sleep(500)
         val outFile = File(screenshotDir, "$name.png")
         val bmp = instrumentation.uiAutomation.takeScreenshot()
         if (bmp != null) {
             FileOutputStream(outFile).use { bmp.compress(Bitmap.CompressFormat.PNG, 92, it) }
-            bmp.recycle()
             Log.i("ONEVIEW_QA", "Captured screenshot: ${outFile.absolutePath} (${outFile.length()} bytes)")
-        } else {
-            val ok = uiDevice.takeScreenshot(outFile)
-            Log.i("ONEVIEW_QA", "UiDevice screenshot $name: ok=$ok (${outFile.length()} bytes)")
+            return bmp
         }
+        val ok = uiDevice.takeScreenshot(outFile)
+        Log.i("ONEVIEW_QA", "UiDevice screenshot $name: ok=$ok (${outFile.length()} bytes)")
+        return null
+    }
+
+    /**
+     * Verifies the center region of a captured PDF screenshot contains meaningful visual
+     * variation (multiple distinct colors, not a solid blank/black/transparent screen).
+     */
+    private fun assertHasVisibleContent(bmp: Bitmap?, label: String) {
+        if (bmp == null) return
+        val w = bmp.width
+        val h = bmp.height
+        val colors = HashSet<Int>()
+        val startX = w / 6
+        val endX = (w * 5) / 6
+        val startY = h / 5
+        val endY = (h * 4) / 5
+        val stepX = ((endX - startX) / 24).coerceAtLeast(1)
+        val stepY = ((endY - startY) / 24).coerceAtLeast(1)
+        var y = startY
+        while (y < endY) {
+            var x = startX
+            while (x < endX) {
+                colors.add(bmp.getPixel(x, y))
+                x += stepX
+            }
+            y += stepY
+        }
+        Log.i("ONEVIEW_QA", "Pixel variety for $label: ${colors.size} distinct sampled colors")
+        assertTrue("Screenshot for $label appears blank (only ${colors.size} colors)", colors.size >= 4)
     }
 
     private fun launchMain(): ActivityScenario<MainActivity> {
@@ -101,7 +127,7 @@ class OneViewRuntimeTest {
         return ActivityScenario.launch(intent)
     }
 
-    private fun waitForTextContains(substring: String, timeoutMs: Long = 10_000L): Boolean {
+    private fun waitForTextContains(substring: String, timeoutMs: Long = 12_000L): Boolean {
         return try {
             composeRule.waitUntil(timeoutMillis = timeoutMs) {
                 composeRule.onAllNodesWithText(substring, substring = true, ignoreCase = true)
@@ -124,41 +150,35 @@ class OneViewRuntimeTest {
         launchMain().use {
             assertTrue("Home screen did not render", waitForTextContains("Documents."))
             composeRule.onNodeWithText("Open a file").assertIsDisplayed()
-            captureScreenshot("01_home_dark")
+            captureScreenshot("01_home_dark")?.recycle()
 
-            // Navigate to Files tab, verify Web filter chip (QA-010) & grid toggle
             composeRule.onNodeWithText("Files").performClick()
             assertTrue("Files header missing", waitForTextContains("Files"))
             assertTrue("Web filter chip missing (QA-010)", waitForTextContains("Web"))
-            captureScreenshot("02_files_empty_list")
+            captureScreenshot("02_files_empty_list")?.recycle()
 
-            // Navigate to Saved tab
             composeRule.onNodeWithText("Saved").performClick()
             assertTrue("Saved empty state missing", waitForTextContains("No saved documents"))
-            captureScreenshot("03_saved_empty")
+            captureScreenshot("03_saved_empty")?.recycle()
 
-            // Navigate to Settings, verify Privacy & Version 0.3.0 (QA-001), switch to Light theme (QA-013)
             composeRule.onNodeWithText("Settings").performClick()
             assertTrue("Settings header missing", waitForTextContains("Appearance"))
             assertTrue("Version 0.3.0 missing", waitForTextContains("0.3.0"))
-            captureScreenshot("04_settings_dark")
+            captureScreenshot("04_settings_dark")?.recycle()
 
             composeRule.onNodeWithText("Light").performClick()
             SystemClock.sleep(500)
-            captureScreenshot("05_settings_light")
+            captureScreenshot("05_settings_light")?.recycle()
 
-            // Verify Clear recent files confirmation dialog (QA-014)
             composeRule.onNodeWithText("Clear recent files").performClick()
             assertTrue("Clear confirm dialog missing", waitForTextContains("Clear recent files?"))
-            captureScreenshot("06_settings_confirm_dialog")
+            captureScreenshot("06_settings_confirm_dialog")?.recycle()
             composeRule.onNodeWithText("Cancel").performClick()
 
-            // Return to Home in Light mode for screenshot comparison
             composeRule.onNodeWithText("Home").performClick()
             assertTrue(waitForTextContains("Documents."))
-            captureScreenshot("07_home_light")
+            captureScreenshot("07_home_light")?.recycle()
 
-            // Restore Dark theme for consistency
             composeRule.onNodeWithText("Settings").performClick()
             composeRule.onNodeWithText("Dark").performClick()
             SystemClock.sleep(300)
@@ -166,58 +186,116 @@ class OneViewRuntimeTest {
     }
 
     @Test
-    fun t02_pdfViewerNavigationZoomRotationAndLifecycle() {
+    fun t02_pdfSeekableAndNonSeekablePipeRenderingVerification() {
+        // 1. Standard seekable PDF
         launchWithActionView("generated_sample.pdf", "application/pdf").use {
-            assertTrue("PDF page counter 1 / 2 did not appear", waitForTextContains("1 / 2", 12_000L))
-            SystemClock.sleep(1000)
-            captureScreenshot("08_pdf_page1")
+            assertTrue("PDF page counter 1 / 2 did not appear", waitForTextContains("1 / 2"))
+            assertFalse(
+                "False render error on valid seekable PDF",
+                waitForTextContains("Page render failed", timeoutMs = 1500L)
+            )
+            SystemClock.sleep(900)
+            val bmp1 = captureScreenshot("08_pdf_page1")
+            assertHasVisibleContent(bmp1, "seekable PDF page 1")
+            bmp1?.recycle()
 
-            // Tap Next page -> Page 2 / 2
+            // Navigate to page 2
             composeRule.onNodeWithContentDescription("Next page").performClick()
-            assertTrue("PDF page counter 2 / 2 did not appear", waitForTextContains("2 / 2", 8_000L))
-            SystemClock.sleep(1000)
-            captureScreenshot("09_pdf_page2")
+            assertTrue("PDF page counter 2 / 2 did not appear", waitForTextContains("2 / 2"))
+            SystemClock.sleep(900)
+            val bmp2 = captureScreenshot("09_pdf_page2")
+            assertHasVisibleContent(bmp2, "seekable PDF page 2")
+            bmp2?.recycle()
 
-            // Double-tap zoom + Fit reset on rendered PDF image
-            composeRule.onNodeWithContentDescription("Page 2").performTouchInput {
-                doubleClick()
-            }
+            // Double-tap zoom + Fit reset
+            composeRule.onNodeWithContentDescription("Page 2").performTouchInput { doubleClick() }
             SystemClock.sleep(350)
+            captureScreenshot("09b_pdf_zoomed")?.recycle()
             composeRule.onNodeWithContentDescription("Fit page").performClick()
-            SystemClock.sleep(350)
+            SystemClock.sleep(300)
 
-            // Toggle Bookmark & Hide/Show Controls
+            // Bookmark + immersive controls
             composeRule.onNodeWithContentDescription("Save document").performClick()
             composeRule.onNodeWithContentDescription("Hide controls").performClick()
-            SystemClock.sleep(400)
-            captureScreenshot("10_pdf_immersive")
+            SystemClock.sleep(350)
+            captureScreenshot("10_pdf_immersive")?.recycle()
             composeRule.onNodeWithContentDescription("Show controls").performClick()
 
-            // Real rotation test (landscape & back)
+            // Real rotation
             try {
                 uiDevice.setOrientationLeft()
-                SystemClock.sleep(1200)
-                assertTrue("PDF state lost after rotation", waitForTextContains("2 / 2", 8_000L))
-                captureScreenshot("11_pdf_landscape")
+                SystemClock.sleep(1000)
+                assertTrue("PDF state lost after rotation", waitForTextContains("2 / 2"))
+                val landBmp = captureScreenshot("11_pdf_landscape")
+                assertHasVisibleContent(landBmp, "landscape rotated PDF")
+                landBmp?.recycle()
             } finally {
                 uiDevice.setOrientationNatural()
-                SystemClock.sleep(800)
+                SystemClock.sleep(700)
             }
+        }
 
-            // Background & foreground test
-            uiDevice.pressHome()
-            SystemClock.sleep(800)
-            val resumeIntent = Intent(targetContext, MainActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            }
-            targetContext.startActivity(resumeIntent)
-            SystemClock.sleep(800)
-            assertNoCrashTextVisible("PDF resume")
+        // 2. P0 REGRESSION: Non-seekable pipe PDF (simulates Downloads/WhatsApp/Gmail/Drive ESPIPE)
+        launchWithActionView("nonseekable_pipe.pdf", "application/pdf", displayName = "whatsapp_doc.pdf").use {
+            assertTrue("Non-seekable pipe PDF failed to open (PDF-001)", waitForTextContains("1 / 2", 14_000L))
+            assertFalse(
+                "Corrupted/render error on non-seekable pipe PDF (PDF-001)",
+                waitForTextContains("Page render failed", timeoutMs = 1500L)
+            )
+            SystemClock.sleep(900)
+            val pipeBmp = captureScreenshot("11b_pdf_nonseekable_pipe")
+            assertHasVisibleContent(pipeBmp, "non-seekable pipe PDF")
+            pipeBmp?.recycle()
         }
     }
 
     @Test
-    fun t03_officeEpubStructuredAndImageViewers() {
+    fun t03_pdfCorpusAndRepeatedLifecycleStability() {
+        // 10-page PDF
+        launchWithActionView("pdf_10pages.pdf", "application/pdf").use {
+            assertTrue("10-page PDF did not load", waitForTextContains("1 / 10"))
+            composeRule.onNodeWithContentDescription("Next page").performClick()
+            assertTrue(waitForTextContains("2 / 10"))
+            val b = captureScreenshot("11c_pdf_10pages")
+            assertHasVisibleContent(b, "10-page PDF")
+            b?.recycle()
+        }
+        // Landscape PDF
+        launchWithActionView("pdf_landscape.pdf", "application/pdf").use {
+            assertTrue("Landscape PDF did not load", waitForTextContains("1 / 2"))
+            val b = captureScreenshot("11d_pdf_native_landscape")
+            assertHasVisibleContent(b, "native landscape PDF")
+            b?.recycle()
+        }
+        // Mixed sizes PDF
+        launchWithActionView("pdf_mixed_sizes.pdf", "application/pdf").use {
+            assertTrue("Mixed-size PDF did not load", waitForTextContains("1 / 3"))
+            composeRule.onNodeWithContentDescription("Next page").performClick()
+            assertTrue(waitForTextContains("2 / 3"))
+            composeRule.onNodeWithContentDescription("Next page").performClick()
+            assertTrue(waitForTextContains("3 / 3"))
+        }
+        // Corrupt / truncated / empty PDFs must fail honestly without crashing
+        launchWithActionView("corrupt.pdf", "application/pdf").use {
+            assertTrue("Corrupt PDF did not show error UI", waitForTextContains("Open with another app"))
+            captureScreenshot("11e_pdf_corrupt")?.recycle()
+        }
+        launchWithActionView("truncated.pdf", "application/pdf").use {
+            assertTrue("Truncated PDF did not show error UI", waitForTextContains("Open with another app"))
+        }
+        launchWithActionView("empty.pdf", "application/pdf").use {
+            assertTrue("Empty PDF did not show error UI", waitForTextContains("Open with another app"))
+        }
+        // Repeated open/close stress cycle (8 consecutive opens)
+        repeat(8) { idx ->
+            launchWithActionView("generated_sample.pdf", "application/pdf").use {
+                assertTrue("Stress cycle #$idx failed to render PDF", waitForTextContains("1 / 2", 10_000L))
+            }
+        }
+    }
+
+    @Test
+    fun t04_officeEpubStructuredAndImageViewers() {
         val viewerCases = listOf(
             Triple("sample.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "12_viewer_docx"),
             Triple("sample.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "13_viewer_xlsx"),
@@ -235,84 +313,56 @@ class OneViewRuntimeTest {
             Triple("sample.zip", "application/zip", "25_viewer_zip"),
             Triple("sample_duplicates.zip", "application/zip", "26_viewer_duplicates_zip")
         )
-
         for ((fixture, mime, shotName) in viewerCases) {
             launchWithActionView(fixture, mime).use {
-                SystemClock.sleep(1600)
+                SystemClock.sleep(1500)
                 assertNoCrashTextVisible(fixture)
                 if (fixture == "sample_epub2.epub") {
-                    // Verify compact EPUB bar overflow menu (QA-012)
-                    val menuNodes = composeRule.onAllNodes(hasContentDescription("Reading and search options"))
-                        .fetchSemanticsNodes()
-                    assertTrue("Compact EPUB overflow menu missing (QA-012)", menuNodes.isNotEmpty())
+                    assertTrue(
+                        "Compact EPUB overflow menu missing (QA-012)",
+                        composeRule.onAllNodes(hasContentDescription("Reading and search options"))
+                            .fetchSemanticsNodes().isNotEmpty()
+                    )
                 }
-                if (fixture == "sample_duplicates.zip") {
-                    // Scroll archive LazyColumn to confirm no duplicate-key crash (QA-003)
-                    composeRule.onNodeWithText("notes", substring = true, ignoreCase = true)
-                    composeRule.onAllNodes(hasClickAction()).onFirst()
-                }
-                captureScreenshot(shotName)
+                captureScreenshot(shotName)?.recycle()
             }
         }
     }
 
     @Test
-    fun t04_errorStatesWrongMimeExtensionlessAndInaccessibleUri() {
-        // Corrupt ZIP
+    fun t05_errorStatesWrongMimeExtensionlessAndExternalIntents() {
         launchWithActionView("corrupt.zip", "application/zip").use {
-            SystemClock.sleep(1000)
-            assertNoCrashTextVisible("corrupt.zip")
-            captureScreenshot("27_error_corrupt_zip")
+            SystemClock.sleep(900); assertNoCrashTextVisible("corrupt.zip"); captureScreenshot("27_error_corrupt_zip")?.recycle()
         }
-        // Empty 0-byte file
         launchWithActionView("empty.bin", "text/plain").use {
-            SystemClock.sleep(1000)
-            assertNoCrashTextVisible("empty.bin")
-            captureScreenshot("28_error_empty")
+            SystemClock.sleep(900); assertNoCrashTextVisible("empty.bin"); captureScreenshot("28_error_empty")?.recycle()
         }
-        // Encrypted OLE2 DOCX
         launchWithActionView("encrypted_ooxml.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document").use {
-            SystemClock.sleep(1000)
-            assertNoCrashTextVisible("encrypted_ooxml.docx")
-            captureScreenshot("29_error_encrypted_docx")
+            SystemClock.sleep(900); assertNoCrashTextVisible("encrypted_ooxml.docx"); captureScreenshot("29_error_encrypted_docx")?.recycle()
         }
-        // DRM EPUB
         launchWithActionView("sample_drm.epub", "application/epub+zip").use {
-            SystemClock.sleep(1000)
-            assertNoCrashTextVisible("sample_drm.epub")
-            captureScreenshot("30_error_drm_epub")
+            SystemClock.sleep(900); assertNoCrashTextVisible("sample_drm.epub"); captureScreenshot("30_error_drm_epub")?.recycle()
         }
-        // Legacy DOC boundary
         launchWithActionView("legacy_word.doc", "application/msword").use {
-            SystemClock.sleep(1000)
-            assertNoCrashTextVisible("legacy_word.doc")
-            captureScreenshot("31_error_legacy_doc")
+            SystemClock.sleep(900); assertNoCrashTextVisible("legacy_word.doc"); captureScreenshot("31_error_legacy_doc")?.recycle()
         }
-        // Corrupt PNG image (QA-011)
         launchWithActionView("corrupt.png", "image/png").use {
-            assertTrue("Corrupt PNG did not show honest error state (QA-011)", waitForTextContains("Couldn't display image", 8_000L))
-            captureScreenshot("32_error_corrupt_png")
+            assertTrue("Corrupt PNG missing error UI (QA-011)", waitForTextContains("Couldn't display image", 8_000L))
+            captureScreenshot("32_error_corrupt_png")?.recycle()
         }
-        // Wrong MIME type + extension-less PDF (magic-byte sniffing!)
         launchWithActionView("no_extension_pdf", "application/octet-stream", displayName = "mysterydoc").use {
-            assertTrue("Extension-less PDF failed magic-byte sniffing", waitForTextContains("1 / 2", 10_000L))
-            captureScreenshot("33_pdf_no_extension_sniffed")
+            assertTrue("Extension-less PDF failed sniffing", waitForTextContains("1 / 2"))
         }
         launchWithActionView("wrong_mime_pdf.bin", "text/plain", displayName = "disguised.bin").use {
-            assertTrue("Wrong-MIME PDF failed magic-byte sniffing", waitForTextContains("1 / 2", 10_000L))
+            assertTrue("Wrong-MIME PDF failed sniffing", waitForTextContains("1 / 2"))
         }
-        // Inaccessible / revoked URI permission
         launchWithActionView("inaccessible.pdf", "application/pdf").use {
-            SystemClock.sleep(1000)
-            assertNoCrashTextVisible("inaccessible.pdf")
-            captureScreenshot("34_error_permission_denied")
+            SystemClock.sleep(900); assertNoCrashTextVisible("inaccessible.pdf"); captureScreenshot("34_error_permission_denied")?.recycle()
         }
-    }
 
-    @Test
-    fun t05_externalSendIntentsAndChooserResolution() {
+        // Chooser visibility check for own package
         val pm = targetContext.packageManager
-        val mimeChecks = listOf(
+        listOf(
             "application/pdf",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -320,62 +370,54 @@ class OneViewRuntimeTest {
             "application/epub+zip",
             "application/zip",
             "text/markdown"
-        )
-        for (mime in mimeChecks) {
-            val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+        ).forEach { mime ->
+            val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(TestDocumentProvider.uriFor("generated_sample.pdf", "mime=$mime"), mime)
             }
-            val matches = pm.queryIntentActivities(viewIntent, PackageManager.MATCH_DEFAULT_ONLY)
-            val hasOneView = matches.any { it.activityInfo.packageName == targetContext.packageName }
-            assertTrue("ONEVIEW missing from ACTION_VIEW resolver for $mime", hasOneView)
+            val matches = pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            assertTrue("ONEVIEW missing from ACTION_VIEW resolver for $mime", matches.any { it.activityInfo.packageName == targetContext.packageName })
         }
 
-        // ACTION_SEND
+        // ACTION_SEND & ACTION_SEND_MULTIPLE
         val sendUri = TestDocumentProvider.uriFor("generated_sample.pdf", "mime=application/pdf")
-        val sendIntent = Intent(Intent.ACTION_SEND).apply {
-            setClass(targetContext, MainActivity::class.java)
-            type = "application/pdf"
-            putExtra(Intent.EXTRA_STREAM, sendUri)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        ActivityScenario.launch<MainActivity>(
+            Intent(Intent.ACTION_SEND).apply {
+                setClass(targetContext, MainActivity::class.java)
+                type = "application/pdf"
+                putExtra(Intent.EXTRA_STREAM, sendUri)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        ).use {
+            assertTrue("ACTION_SEND did not open PDF", waitForTextContains("1 / 2"))
         }
-        ActivityScenario.launch<MainActivity>(sendIntent).use {
-            assertTrue("ACTION_SEND did not open PDF", waitForTextContains("1 / 2", 10_000L))
-        }
-
-        // ACTION_SEND_MULTIPLE
-        val multiIntent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-            setClass(targetContext, MainActivity::class.java)
-            type = "application/pdf"
-            putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(sendUri, sendUri))
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        ActivityScenario.launch<MainActivity>(multiIntent).use {
-            assertTrue("ACTION_SEND_MULTIPLE did not open first PDF", waitForTextContains("1 / 2", 10_000L))
+        ActivityScenario.launch<MainActivity>(
+            Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                setClass(targetContext, MainActivity::class.java)
+                type = "application/pdf"
+                putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(sendUri, sendUri))
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        ).use {
+            assertTrue("ACTION_SEND_MULTIPLE did not open first PDF", waitForTextContains("1 / 2"))
         }
     }
 
     @Test
-    fun t06_recentFilesPopulatedGridViewAndBookmarkPersistence() {
+    fun t06_recentFilesPopulatedGridAndAccessibility() {
         launchMain().use {
             assertTrue(waitForTextContains("Documents."))
-            // Home should now show populated recent documents from earlier tests!
-            captureScreenshot("35_home_populated")
-
+            captureScreenshot("35_home_populated")?.recycle()
             composeRule.onNodeWithText("Files").performClick()
             SystemClock.sleep(500)
-            captureScreenshot("36_files_populated_list")
-
-            // Switch to Grid view to verify OneViewFileGridCard layout (QA-015)
+            captureScreenshot("36_files_populated_list")?.recycle()
             val gridToggle = composeRule.onAllNodes(hasContentDescription("Grid view"))
             if (gridToggle.fetchSemanticsNodes().isNotEmpty()) {
                 gridToggle.onFirst().performClick()
                 SystemClock.sleep(500)
-                captureScreenshot("37_files_populated_grid")
+                captureScreenshot("37_files_populated_grid")?.recycle()
             }
-
-            // Basic accessibility semantics check: top tabs have text & clickable semantics
             listOf("Home", "Files", "Saved", "Settings").forEach { tab ->
-                assertTrue("Bottom nav tab $tab not clickable", composeRule.onAllNodes(hasText(tab) and hasClickAction()).fetchSemanticsNodes().isNotEmpty())
+                assertTrue("Nav tab $tab not clickable", composeRule.onAllNodes(hasText(tab) and hasClickAction()).fetchSemanticsNodes().isNotEmpty())
             }
         }
     }

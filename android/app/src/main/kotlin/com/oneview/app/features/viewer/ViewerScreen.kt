@@ -133,6 +133,7 @@ fun ViewerScreen(
     var rotation by remember(uri) { mutableFloatStateOf(0f) }
     var pdfBitmap by remember(uri) { mutableStateOf<Bitmap?>(null) }
     var pdfRenderError by remember(uri) { mutableStateOf(false) }
+    var pdfRenderErrorMessage by remember(uri) { mutableStateOf<String?>(null) }
     var imageLoadError by remember(uri) { mutableStateOf(false) }
     var renderRetryNonce by remember(uri) { mutableIntStateOf(0) }
     var isFavorite by remember(uri) { mutableStateOf(false) }
@@ -156,7 +157,12 @@ fun ViewerScreen(
 
     LaunchedEffect(uri, passwordAttemptNonce) {
         loadState = LoadResult.Loading
+        pdfBitmap = null
+        pdfRenderError = false
+        pdfRenderErrorMessage = null
         imageLoadError = false
+        offsetX = 0f
+        offsetY = 0f
         val existing = app.database.recentDocumentDao().getByUri(uri.toString())
         isFavorite = existing?.isFavorite ?: false
         val previous = if (rememberPosition) existing else null
@@ -218,12 +224,24 @@ fun ViewerScreen(
     LaunchedEffect(activeSession, currentPage, renderRetryNonce) {
         val pdfSession = activeSession as? PdfDocumentSession ?: return@LaunchedEffect
         pdfRenderError = false
+        pdfRenderErrorMessage = null
         val renderResult = pdfSession.renderPage(currentPage, targetWidthPx = 1440)
+        // Ignore stale completions if user already switched documents
+        if (activeSession !== pdfSession) return@LaunchedEffect
         renderResult
             .onSuccess { bmp -> pdfBitmap = bmp }
-            .onFailure {
+            .onFailure { err ->
+                if (err is kotlinx.coroutines.CancellationException ||
+                    err is com.oneview.app.engines.pdf.ClosedPdfSessionException
+                ) {
+                    return@onFailure
+                }
                 pdfBitmap = null
                 pdfRenderError = true
+                pdfRenderErrorMessage = when (err) {
+                    is OutOfMemoryError -> "Not enough memory to render page ${currentPage + 1}. Try closing background apps or retrying."
+                    else -> "ONEVIEW could not render page ${currentPage + 1} (${err.javaClass.simpleName})."
+                }
             }
     }
 
@@ -666,7 +684,7 @@ fun ViewerScreen(
                             pdfRenderError -> {
                                 OneViewErrorState(
                                     title = "Page render failed",
-                                    message = "ONEVIEW could not render page ${currentPage + 1} safely.",
+                                    message = pdfRenderErrorMessage ?: "ONEVIEW could not render page ${currentPage + 1} safely.",
                                     primaryLabel = "Retry",
                                     onPrimary = { renderRetryNonce++ },
                                     secondaryLabel = "Open with another app",

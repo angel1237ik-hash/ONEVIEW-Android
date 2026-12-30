@@ -7,6 +7,10 @@ import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.system.Os
+import android.system.OsConstants
+import android.util.Log
 import android.util.LruCache
 import com.oneview.app.core.document.DocumentEngine
 import com.oneview.app.core.document.DocumentSession
@@ -16,28 +20,38 @@ import com.oneview.app.core.model.DocumentMetadata
 import com.oneview.app.core.model.EngineId
 import com.oneview.app.core.model.LoadResult
 import com.oneview.app.core.storage.UriDocumentAccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileNotFoundException
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
+class ClosedPdfSessionException : IllegalStateException("PDF session closed")
+
 /**
- * Real offline PDF engine backed by Android's framework PdfRenderer (API 21+).
- * Preserves original white page colors even when ONEVIEW runs in Dark mode.
- * Includes a bounded 3-page LRU cache (prev/current/next) for smooth navigation
- * without accumulating bitmap memory.
+ * Hardened offline PDF engine backed by Android's framework PdfRenderer (API 21+).
  *
- * Note on text search: framework PdfRenderer does not expose text extraction or
- * search APIs; ONEVIEW honestly reports supportsSearch = false rather than faking it.
+ * Key runtime reliability fixes:
+ * - Detects non-seekable ParcelFileDescriptors (pipes/sockets from Downloads, WhatsApp,
+ *   Gmail, Drive, etc.) and automatically falls back to an isolated temp cache copy.
+ * - Retries via temp cache copy if direct PdfRenderer initialization throws IO/seek errors.
+ * - Rethrows CancellationException instead of turning coroutine cancellation into false
+ *   "Page render failed" errors.
+ * - Guards native PdfRenderer access/teardown with ReentrantLock.
+ * - Recovers from OutOfMemoryError during bitmap allocation by stepping down resolution.
+ * - Emits non-sensitive diagnostic logs (sizes, dimensions, timings; never document contents).
  */
 class PdfDocumentEngine(
     private val contentResolver: ContentResolver,
     private val cacheDir: File
 ) : DocumentEngine {
+
+    companion object {
+        private const val TAG = "ONEVIEW_PDF"
+    }
 
     override val engineId: EngineId = EngineId.PDF_RENDERER
     override val displayName: String = "Android PdfRenderer"
@@ -48,35 +62,90 @@ class PdfDocumentEngine(
     override fun canHandle(metadata: DocumentMetadata): Boolean =
         metadata.engineId == EngineId.PDF_RENDERER
 
+    private fun isSeekable(pfd: ParcelFileDescriptor): Boolean {
+        return try {
+            val pos = Os.lseek(pfd.fileDescriptor, 0L, OsConstants.SEEK_CUR)
+            pos >= 0L
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun createRenderer(pfd: ParcelFileDescriptor, password: String?): PdfRenderer {
+        return if (Build.VERSION.SDK_INT >= 35 && !password.isNullOrEmpty()) {
+            val params = android.graphics.pdf.LoadParams.Builder()
+                .setPassword(password)
+                .build()
+            PdfRenderer(pfd, params)
+        } else {
+            PdfRenderer(pfd)
+        }
+    }
+
     override suspend fun open(
         uri: Uri,
         metadata: DocumentMetadata,
         password: String?
     ): LoadResult<DocumentSession> = withContext(Dispatchers.IO) {
+        val startMs = SystemClock.elapsedRealtime()
         var tempFile: File? = null
         var pfd: ParcelFileDescriptor? = null
         var renderer: PdfRenderer? = null
         try {
-            pfd = runCatching { contentResolver.openFileDescriptor(uri, "r") }.getOrNull()
-            if (pfd == null) {
-                tempFile = UriDocumentAccess.copyToTempFile(contentResolver, cacheDir, uri, ".pdf")
-                pfd = ParcelFileDescriptor.open(tempFile, ParcelFileDescriptor.MODE_READ_ONLY)
+            val directPfd = runCatching { contentResolver.openFileDescriptor(uri, "r") }.getOrNull()
+            if (directPfd != null && isSeekable(directPfd)) {
+                try {
+                    Log.i(TAG, "Opening seekable PDF fd (size=${metadata.sizeBytes ?: -1L}B, hasPassword=${!password.isNullOrEmpty()})")
+                    pfd = directPfd
+                    renderer = createRenderer(directPfd, password)
+                } catch (e: Throwable) {
+                    if (e is CancellationException) throw e
+                    // Password/security error is authoritative; do not mask it by retrying
+                    if (e is SecurityException) {
+                        runCatching { directPfd.close() }
+                        throw e
+                    }
+                    if (!PdfRenderMath.isSeekableFallbackCandidate(e)) {
+                        runCatching { directPfd.close() }
+                        throw e
+                    }
+                    Log.w(TAG, "Direct PdfRenderer open failed (${e.javaClass.simpleName}: ${e.message}); falling back to temp copy")
+                    runCatching { directPfd.close() }
+                    pfd = null
+                }
+            } else {
+                if (directPfd != null) {
+                    Log.i(TAG, "Non-seekable PDF fd detected (pipe/stream); copying to temp cache")
+                    runCatching { directPfd.close() }
+                } else {
+                    Log.i(TAG, "openFileDescriptor returned null; copying stream to temp cache")
+                }
             }
 
-            renderer = if (Build.VERSION.SDK_INT >= 35 && !password.isNullOrEmpty()) {
-                val params = android.graphics.pdf.LoadParams.Builder()
-                    .setPassword(password)
-                    .build()
-                PdfRenderer(pfd, params)
-            } else {
-                PdfRenderer(pfd)
+            if (renderer == null) {
+                val copied = UriDocumentAccess.copyToTempFile(contentResolver, cacheDir, uri, ".pdf")
+                tempFile = copied
+                if (copied.length() == 0L) {
+                    copied.delete()
+                    tempFile = null
+                    Log.w(TAG, "Temp copy is 0 bytes — returning EmptyDocument")
+                    return@withContext LoadResult.Failure(
+                        error = DocumentError.EmptyDocument(diagnostic = "temp_copy_zero_bytes"),
+                        metadata = metadata
+                    )
+                }
+                val filePfd = ParcelFileDescriptor.open(copied, ParcelFileDescriptor.MODE_READ_ONLY)
+                pfd = filePfd
+                Log.i(TAG, "Opening temp PDF copy (${copied.length()}B)")
+                renderer = createRenderer(filePfd, password)
             }
 
             val count = renderer.pageCount
             if (count <= 0) {
                 renderer.close()
-                pfd.close()
+                pfd?.close()
                 tempFile?.delete()
+                Log.w(TAG, "PdfRenderer reported pageCount=$count")
                 return@withContext LoadResult.Failure(
                     error = DocumentError.CorruptedDocument(
                         userMessage = "This PDF contains no readable pages.",
@@ -86,51 +155,25 @@ class PdfDocumentEngine(
                 )
             }
 
-            LoadResult.Success(PdfDocumentSession(metadata, renderer, pfd, tempFile))
-        } catch (se: SecurityException) {
+            val elapsed = SystemClock.elapsedRealtime() - startMs
+            Log.i(TAG, "PDF opened successfully: pages=$count, viaTemp=${tempFile != null}, openMs=$elapsed")
+            LoadResult.Success(PdfDocumentSession(metadata, renderer, pfd!!, tempFile))
+        } catch (ce: CancellationException) {
             runCatching { renderer?.close() }
             runCatching { pfd?.close() }
             runCatching { tempFile?.delete() }
-            val error = when {
-                Build.VERSION.SDK_INT < 35 -> DocumentError.PasswordRequired(
-                    userMessage = "Opening password-protected PDFs natively requires Android 15 (API 35) or newer. Open this PDF with another installed PDF reader.",
-                    diagnostic = se.message
-                )
-                password.isNullOrEmpty() -> DocumentError.PasswordRequired(diagnostic = se.message)
-                else -> DocumentError.IncorrectPassword(diagnostic = se.message)
-            }
-            LoadResult.Failure(error, metadata)
-        } catch (fnf: FileNotFoundException) {
-            runCatching { renderer?.close() }
-            runCatching { pfd?.close() }
-            runCatching { tempFile?.delete() }
-            LoadResult.Failure(DocumentError.FileNotFound(diagnostic = fnf.message), metadata)
-        } catch (ise: IllegalStateException) {
-            runCatching { renderer?.close() }
-            runCatching { pfd?.close() }
-            runCatching { tempFile?.delete() }
-            val isCacheLimit = ise.message?.contains("temporary cache limit", ignoreCase = true) == true
-            LoadResult.Failure(
-                if (isCacheLimit) {
-                    DocumentError.FileTooLarge(
-                        userMessage = "This PDF exceeds the 100 MB temporary cache limit for unseekable streams. Open it directly from local storage or with another PDF reader.",
-                        diagnostic = ise.message
-                    )
-                } else {
-                    DocumentError.CorruptedDocument(diagnostic = ise.message)
-                },
-                metadata
-            )
-        } catch (oom: OutOfMemoryError) {
-            runCatching { renderer?.close() }
-            runCatching { pfd?.close() }
-            runCatching { tempFile?.delete() }
-            LoadResult.Failure(DocumentError.FileTooLarge(diagnostic = oom.message), metadata)
+            throw ce
         } catch (t: Throwable) {
             runCatching { renderer?.close() }
             runCatching { pfd?.close() }
             runCatching { tempFile?.delete() }
-            LoadResult.Failure(DocumentError.CorruptedDocument(diagnostic = t.message), metadata)
+            Log.w(TAG, "PDF open failed: ${t.javaClass.simpleName}: ${t.message}")
+            val err = PdfRenderMath.classifyOpenError(
+                error = t,
+                sdkInt = Build.VERSION.SDK_INT,
+                hasPassword = !password.isNullOrEmpty()
+            )
+            LoadResult.Failure(err, metadata)
         }
     }
 }
@@ -141,6 +184,10 @@ class PdfDocumentSession(
     private val pfd: ParcelFileDescriptor,
     private val tempFile: File?
 ) : DocumentSession {
+
+    companion object {
+        private const val TAG = "ONEVIEW_PDF"
+    }
 
     private val mutex = Mutex()
     private val nativeLock = ReentrantLock()
@@ -155,29 +202,62 @@ class PdfDocumentSession(
     suspend fun renderPage(pageIndex: Int, targetWidthPx: Int): Result<Bitmap> = withContext(Dispatchers.IO) {
         mutex.withLock {
             nativeLock.withLock {
-                runCatching {
-                    check(!closed) { "PDF session closed" }
-                    val safeIndex = pageIndex.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
-                    val clampedWidth = targetWidthPx.coerceIn(320, 1800)
+                if (closed) {
+                    return@withContext Result.failure(ClosedPdfSessionException())
+                }
+                val startMs = SystemClock.elapsedRealtime()
+                try {
+                    val safeIndex = PdfRenderMath.clampPageIndex(pageIndex, pageCount)
+                    val clampedWidth = targetWidthPx.coerceIn(
+                        PdfRenderMath.MIN_TARGET_WIDTH_PX,
+                        PdfRenderMath.MAX_TARGET_WIDTH_PX
+                    )
                     val cacheKey = "$safeIndex@$clampedWidth"
-                    pageCache.get(cacheKey)?.takeIf { !it.isRecycled }?.let { return@runCatching it }
+                    pageCache.get(cacheKey)?.takeIf { !it.isRecycled }?.let { cached ->
+                        Log.d(TAG, "Cache hit page=$safeIndex (${cached.width}x${cached.height})")
+                        return@withContext Result.success(cached)
+                    }
 
                     renderer.openPage(safeIndex).use { page ->
-                        val aspect = (page.height.toFloat() / page.width.toFloat().coerceAtLeast(1f))
-                            .coerceIn(0.1f, 10f)
-                        var width = clampedWidth
-                        var height = (width * aspect).toInt().coerceAtLeast(1)
-                        if (height > 2800) {
-                            height = 2800
-                            width = (height / aspect).toInt().coerceAtLeast(1)
+                        val pageW = page.width
+                        val pageH = page.height
+                        if (pageW <= 0 || pageH <= 0) {
+                            throw IllegalArgumentException("Invalid PDF page dimensions: ${pageW}x${pageH}")
                         }
-                        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                        // Always keep original document appearance on white background
-                        bitmap.eraseColor(Color.WHITE)
-                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                        pageCache.put(cacheKey, bitmap)
-                        bitmap
+
+                        var tryWidth = clampedWidth
+                        var lastOom: OutOfMemoryError? = null
+                        while (true) {
+                            val dims = PdfRenderMath.calculateRenderDimensions(pageW, pageH, tryWidth)
+                            var bmp: Bitmap? = null
+                            try {
+                                bmp = Bitmap.createBitmap(dims.widthPx, dims.heightPx, Bitmap.Config.ARGB_8888)
+                                bmp.eraseColor(Color.WHITE)
+                                page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                val elapsed = SystemClock.elapsedRealtime() - startMs
+                                Log.i(
+                                    TAG,
+                                    "Rendered page=${safeIndex + 1}/$pageCount pt=${pageW}x${pageH} px=${dims.widthPx}x${dims.heightPx} renderMs=$elapsed"
+                                )
+                                pageCache.put(cacheKey, bmp)
+                                return@withContext Result.success(bmp)
+                            } catch (oom: OutOfMemoryError) {
+                                runCatching { bmp?.recycle() }
+                                lastOom = oom
+                                pageCache.evictAll()
+                                val next = PdfRenderMath.nextFallbackWidth(tryWidth)
+                                if (next == null) break
+                                Log.w(TAG, "OOM rendering page=${safeIndex + 1} at ${tryWidth}px; retrying at ${next}px")
+                                tryWidth = next
+                            }
+                        }
+                        throw lastOom ?: OutOfMemoryError("Unable to allocate PDF page bitmap")
                     }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Render failed on page=${pageIndex + 1}: ${t.javaClass.simpleName}: ${t.message}")
+                    Result.failure(t)
                 }
             }
         }
@@ -187,7 +267,6 @@ class PdfDocumentSession(
         if (closed) return
         closed = true
         runCatching { pageCache.evictAll() }
-        // Acquire nativeLock off the calling thread if a page render is in progress
         if (nativeLock.tryLock()) {
             try {
                 runCatching { renderer.close() }

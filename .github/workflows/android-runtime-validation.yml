@@ -133,6 +133,28 @@ jobs:
 
             exit $TEST_RC
 
+      - name: Publish runtime build/test failure annotation
+        if: failure()
+        run: |
+          for LOG in android/runtime-evidence/build-android-test.log android/runtime-evidence/connected-test.log; do
+            if [ -f "$LOG" ]; then
+              EXCERPT=$(grep -nE '^(e: |FAILURE:|\* What went wrong:|> Task .* FAILED|Caused by:|Execution failed for task|.*Duplicate class|.*Unresolved reference|.*Incompatible|.*FAILED)' "$LOG" | head -n 25 || true)
+              if [ -z "$EXCERPT" ]; then
+                EXCERPT=$(tail -n 30 "$LOG" || true)
+              fi
+              if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+                {
+                  echo "### Failure Excerpt (\`$LOG\`)"
+                  echo '```text'
+                  printf '%s\n' "$EXCERPT"
+                  echo '```'
+                } >> "$GITHUB_STEP_SUMMARY"
+              fi
+              ESCAPED=$(printf '%s' "$EXCERPT" | head -c 1800 | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e ':a;N;$!ba;s/\n/%0A/g')
+              echo "::error title=ONEVIEW Runtime CI Failure ($LOG)::${ESCAPED}"
+            fi
+          done
+
       - name: Upload Emulator Runtime Evidence (Screenshots, Logcat, Test Reports)
         if: always()
         uses: actions/upload-artifact@v7

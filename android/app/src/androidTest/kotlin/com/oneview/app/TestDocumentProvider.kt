@@ -13,13 +13,15 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
 
 /**
  * Serves real binary/text fixtures from androidTest assets plus dynamically generated
- * valid PDF, PNG, JSON, corrupt image, wrong-MIME, extension-less, and inaccessible URIs
- * over real Android content:// URIs without requiring any storage permissions.
+ * PDFs (standard, 10-page, landscape, mixed-size, corrupt, truncated, empty, wrong-MIME,
+ * extension-less, inaccessible, AND a real non-seekable pipe stream via createPipe()
+ * reproducing Downloads/WhatsApp/Gmail/Drive ESPIPE failures).
  */
 class TestDocumentProvider : ContentProvider() {
 
@@ -38,49 +40,71 @@ class TestDocumentProvider : ContentProvider() {
         }
     }
 
+    private fun writePdf(file: File, pages: List<Pair<Int, Int>>, label: String) {
+        val doc = PdfDocument()
+        pages.forEachIndexed { idx, (w, h) ->
+            val info = PdfDocument.PageInfo.Builder(w, h, idx + 1).create()
+            val page = doc.startPage(info)
+            val c = page.canvas
+            c.drawColor(Color.WHITE)
+            val titlePaint = Paint().apply {
+                color = Color.parseColor("#0B0F1A")
+                textSize = 26f
+                isAntiAlias = true
+                isFakeBoldText = true
+            }
+            val bodyPaint = Paint().apply {
+                color = Color.parseColor("#334155")
+                textSize = 18f
+                isAntiAlias = true
+            }
+            c.drawText(label, 40f, 84f, titlePaint)
+            c.drawText("Page ${idx + 1} of ${pages.size} (${w}x${h} pt)", 40f, 126f, bodyPaint)
+            val accent = Paint().apply {
+                color = when (idx % 3) {
+                    0 -> Color.parseColor("#2563EB")
+                    1 -> Color.parseColor("#7C3AED")
+                    else -> Color.parseColor("#059669")
+                }
+            }
+            c.drawRect(40f, 160f, (w - 40).coerceAtLeast(80).toFloat(), (h / 2).coerceAtLeast(240).toFloat(), accent)
+            val whitePaint = Paint().apply {
+                color = Color.WHITE
+                textSize = 20f
+                isAntiAlias = true
+            }
+            c.drawText("ONEVIEW PDF Runtime Verified — #${idx + 1}", 64f, 224f, whitePaint)
+            doc.finishPage(page)
+        }
+        FileOutputStream(file).use { doc.writeTo(it) }
+        doc.close()
+    }
+
     private fun ensureGeneratedFile(name: String): File {
         val ctx = checkNotNull(context)
         val dir = File(ctx.cacheDir, "qa_generated_docs").apply { mkdirs() }
         val file = File(dir, name)
-        if (file.exists() && file.length() > 0L) return file
+        if (file.exists() && (file.length() > 0L || name == "empty.pdf")) return file
 
         when (name) {
-            "generated_sample.pdf", "no_extension_pdf", "wrong_mime_pdf.bin" -> {
-                val doc = PdfDocument()
-                repeat(2) { pageIdx ->
-                    val info = PdfDocument.PageInfo.Builder(595, 842, pageIdx + 1).create()
-                    val page = doc.startPage(info)
-                    val c = page.canvas
-                    c.drawColor(Color.WHITE)
-                    val titlePaint = Paint().apply {
-                        color = Color.parseColor("#0B0F1A")
-                        textSize = 28f
-                        isAntiAlias = true
-                        isFakeBoldText = true
-                    }
-                    val bodyPaint = Paint().apply {
-                        color = Color.parseColor("#334155")
-                        textSize = 18f
-                        isAntiAlias = true
-                    }
-                    c.drawText("ONEVIEW Runtime PDF Test", 48f, 96f, titlePaint)
-                    c.drawText("Page ${pageIdx + 1} of 2", 48f, 140f, bodyPaint)
-                    c.drawText("Rendered on Android PdfRenderer (offline).", 48f, 185f, bodyPaint)
-                    val boxPaint = Paint().apply {
-                        color = if (pageIdx == 0) Color.parseColor("#2563EB") else Color.parseColor("#7C3AED")
-                    }
-                    c.drawRect(48f, 230f, 547f, 360f, boxPaint)
-                    val whiteText = Paint().apply {
-                        color = Color.WHITE
-                        textSize = 20f
-                        isAntiAlias = true
-                    }
-                    c.drawText("Hardware Canvas Verified — Page ${pageIdx + 1}", 72f, 302f, whiteText)
-                    doc.finishPage(page)
-                }
-                FileOutputStream(file).use { doc.writeTo(it) }
-                doc.close()
+            "generated_sample.pdf", "no_extension_pdf", "wrong_mime_pdf.bin", "nonseekable_pipe.pdf" ->
+                writePdf(file, listOf(595 to 842, 595 to 842), "ONEVIEW Runtime PDF Test")
+            "pdf_10pages.pdf" ->
+                writePdf(file, List(10) { 595 to 842 }, "ONEVIEW 10-Page PDF")
+            "pdf_landscape.pdf" ->
+                writePdf(file, listOf(842 to 595, 842 to 595), "ONEVIEW Landscape PDF")
+            "pdf_mixed_sizes.pdf" ->
+                writePdf(file, listOf(595 to 842, 842 to 595, 420 to 600), "ONEVIEW Mixed Sizes")
+            "corrupt.pdf" ->
+                file.writeText("%PDF-1.7\nNOT A VALID PDF BODY\n%%EOF", Charsets.US_ASCII)
+            "truncated.pdf" -> {
+                val valid = File(dir, "generated_sample.pdf")
+                if (!valid.exists()) writePdf(valid, listOf(595 to 842), "Truncate source")
+                val bytes = valid.readBytes()
+                file.writeBytes(bytes.copyOf(minOf(128, bytes.size)))
             }
+            "empty.pdf" ->
+                file.writeBytes(ByteArray(0))
             "generated_image.png" -> {
                 val bmp = Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888)
                 val c = Canvas(bmp)
@@ -101,8 +125,12 @@ class TestDocumentProvider : ContentProvider() {
                 bmp.recycle()
             }
             "corrupt.png" -> {
-                // Valid PNG magic header followed by truncated garbage to trigger Coil onError (QA-011)
-                file.writeBytes(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0xFF.toByte(), 0xFE.toByte()))
+                file.writeBytes(
+                    byteArrayOf(
+                        0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+                        0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0xFF.toByte(), 0xFE.toByte()
+                    )
+                )
             }
             "valid.json" -> {
                 file.writeText(
@@ -111,8 +139,7 @@ class TestDocumentProvider : ContentProvider() {
                 )
             }
             else -> {
-                val assetPath = "fixtures/$name"
-                ctx.assets.open(assetPath).use { input ->
+                ctx.assets.open("fixtures/$name").use { input ->
                     FileOutputStream(file).use { output -> input.copyTo(output) }
                 }
             }
@@ -166,7 +193,7 @@ class TestDocumentProvider : ContentProvider() {
         val row = cols.map { col ->
             when (col) {
                 OpenableColumns.DISPLAY_NAME -> displayName
-                OpenableColumns.SIZE -> file?.length() ?: 0L
+                OpenableColumns.SIZE -> if (name == "nonseekable_pipe.pdf") null else file?.length() ?: 0L
                 else -> null
             }
         }.toTypedArray()
@@ -183,6 +210,27 @@ class TestDocumentProvider : ContentProvider() {
             ensureGeneratedFile(name)
         } catch (e: Exception) {
             throw FileNotFoundException("Cannot load fixture $name: ${e.message}")
+        }
+        if (name == "nonseekable_pipe.pdf") {
+            // Return a TRUE non-seekable pipe fd (ESPIPE on lseek), simulating Downloads/WhatsApp/Drive streams!
+            val pipe = ParcelFileDescriptor.createPipe()
+            val readEnd = pipe[0]
+            val writeEnd = pipe[1]
+            Thread({
+                try {
+                    FileInputStream(file).use { input ->
+                        ParcelFileDescriptor.AutoCloseOutputStream(writeEnd).use { output ->
+                            input.copyTo(output)
+                        }
+                    }
+                } catch (_: Throwable) {
+                    runCatching { writeEnd.close() }
+                }
+            }, "test-pdf-pipe").apply {
+                isDaemon = true
+                start()
+            }
+            return readEnd
         }
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     }
