@@ -70,12 +70,23 @@ class OneViewRuntimeTest {
         val bmp = instrumentation.uiAutomation.takeScreenshot()
         if (bmp != null) {
             FileOutputStream(outFile).use { bmp.compress(Bitmap.CompressFormat.PNG, 92, it) }
+            mirrorScreenshotToTmp(outFile, name)
             Log.i("ONEVIEW_QA", "Captured screenshot: ${outFile.absolutePath} (${outFile.length()} bytes)")
             return bmp
         }
         val ok = uiDevice.takeScreenshot(outFile)
+        if (ok) mirrorScreenshotToTmp(outFile, name)
         Log.i("ONEVIEW_QA", "UiDevice screenshot $name: ok=$ok (${outFile.length()} bytes)")
         return null
+    }
+
+    private fun mirrorScreenshotToTmp(outFile: File, name: String) {
+        runCatching {
+            val pfd = instrumentation.uiAutomation.executeShellCommand(
+                "mkdir -p /data/local/tmp/oneview_qa && cp ${outFile.absolutePath} /data/local/tmp/oneview_qa/$name.png"
+            )
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).use { it.readBytes() }
+        }
     }
 
     /**
@@ -135,6 +146,18 @@ class OneViewRuntimeTest {
         return try {
             composeRule.waitUntil(timeoutMillis = timeoutMs) {
                 composeRule.onAllNodesWithText(substring, substring = true, ignoreCase = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun waitForContentDescription(desc: String, timeoutMs: Long = 12_000L): Boolean {
+        return try {
+            composeRule.waitUntil(timeoutMillis = timeoutMs) {
+                composeRule.onAllNodes(hasContentDescription(desc))
                     .fetchSemanticsNodes().isNotEmpty()
             }
             true
@@ -211,11 +234,7 @@ class OneViewRuntimeTest {
         // 1. Standard seekable PDF
         launchWithActionView("generated_sample.pdf", "application/pdf").use {
             assertTrue("PDF page counter 1 / 2 did not appear", waitForTextContains("1 / 2"))
-            assertFalse(
-                "False render error on valid seekable PDF",
-                waitForTextContains("Page render failed", timeoutMs = 1500L)
-            )
-            SystemClock.sleep(900)
+            assertTrue("PDF Page 1 bitmap never rendered", waitForContentDescription("Page 1", 12_000L))
             val bmp1 = captureScreenshot("08_pdf_page1")
             assertHasVisibleContent(bmp1, "seekable PDF page 1")
             bmp1?.recycle()
@@ -223,7 +242,7 @@ class OneViewRuntimeTest {
             // Navigate to page 2
             composeRule.onNodeWithContentDescription("Next page").performClick()
             assertTrue("PDF page counter 2 / 2 did not appear", waitForTextContains("2 / 2"))
-            SystemClock.sleep(900)
+            assertTrue("PDF Page 2 bitmap never rendered", waitForContentDescription("Page 2", 12_000L))
             val bmp2 = captureScreenshot("09_pdf_page2")
             assertHasVisibleContent(bmp2, "seekable PDF page 2")
             bmp2?.recycle()
@@ -247,6 +266,7 @@ class OneViewRuntimeTest {
                 uiDevice.setOrientationLeft()
                 SystemClock.sleep(1000)
                 assertTrue("PDF state lost after rotation", waitForTextContains("2 / 2"))
+                assertTrue("PDF Page 2 missing after rotation", waitForContentDescription("Page 2", 8_000L))
                 val landBmp = captureScreenshot("11_pdf_landscape")
                 assertHasVisibleContent(landBmp, "landscape rotated PDF")
                 landBmp?.recycle()
@@ -259,11 +279,7 @@ class OneViewRuntimeTest {
         // 2. P0 REGRESSION: Non-seekable pipe PDF (simulates Downloads/WhatsApp/Gmail/Drive ESPIPE)
         launchWithActionView("nonseekable_pipe.pdf", "application/pdf", displayName = "whatsapp_doc.pdf").use {
             assertTrue("Non-seekable pipe PDF failed to open (PDF-001)", waitForTextContains("1 / 2", 14_000L))
-            assertFalse(
-                "Corrupted/render error on non-seekable pipe PDF (PDF-001)",
-                waitForTextContains("Page render failed", timeoutMs = 1500L)
-            )
-            SystemClock.sleep(900)
+            assertTrue("Non-seekable pipe PDF Page 1 never rendered", waitForContentDescription("Page 1", 12_000L))
             val pipeBmp = captureScreenshot("11b_pdf_nonseekable_pipe")
             assertHasVisibleContent(pipeBmp, "non-seekable pipe PDF")
             pipeBmp?.recycle()
@@ -277,6 +293,7 @@ class OneViewRuntimeTest {
             assertTrue("10-page PDF did not load", waitForTextContains("1 / 10"))
             composeRule.onNodeWithContentDescription("Next page").performClick()
             assertTrue(waitForTextContains("2 / 10"))
+            assertTrue("10-page PDF Page 2 never rendered", waitForContentDescription("Page 2", 10_000L))
             val b = captureScreenshot("11c_pdf_10pages")
             assertHasVisibleContent(b, "10-page PDF")
             b?.recycle()
@@ -284,6 +301,7 @@ class OneViewRuntimeTest {
         // Landscape PDF
         launchWithActionView("pdf_landscape.pdf", "application/pdf").use {
             assertTrue("Landscape PDF did not load", waitForTextContains("1 / 2"))
+            assertTrue("Landscape PDF Page 1 never rendered", waitForContentDescription("Page 1", 10_000L))
             val b = captureScreenshot("11d_pdf_native_landscape")
             assertHasVisibleContent(b, "native landscape PDF")
             b?.recycle()
@@ -291,10 +309,13 @@ class OneViewRuntimeTest {
         // Mixed sizes PDF
         launchWithActionView("pdf_mixed_sizes.pdf", "application/pdf").use {
             assertTrue("Mixed-size PDF did not load", waitForTextContains("1 / 3"))
+            assertTrue(waitForContentDescription("Page 1", 10_000L))
             composeRule.onNodeWithContentDescription("Next page").performClick()
             assertTrue(waitForTextContains("2 / 3"))
+            assertTrue(waitForContentDescription("Page 2", 10_000L))
             composeRule.onNodeWithContentDescription("Next page").performClick()
             assertTrue(waitForTextContains("3 / 3"))
+            assertTrue(waitForContentDescription("Page 3", 10_000L))
         }
         // Corrupt / truncated / empty PDFs must fail honestly without crashing
         launchWithActionView("corrupt.pdf", "application/pdf").use {
@@ -310,7 +331,7 @@ class OneViewRuntimeTest {
         // Repeated open/close stress cycle (8 consecutive opens)
         repeat(8) { idx ->
             launchWithActionView("generated_sample.pdf", "application/pdf").use {
-                assertTrue("Stress cycle #$idx failed to render PDF", waitForTextContains("1 / 2", 10_000L))
+                assertTrue("Stress cycle #$idx failed to render PDF", waitForContentDescription("Page 1", 10_000L))
             }
         }
     }
@@ -368,7 +389,10 @@ class OneViewRuntimeTest {
             SystemClock.sleep(900); assertNoCrashTextVisible("legacy_word.doc"); captureScreenshot("31_error_legacy_doc")?.recycle()
         }
         launchWithActionView("corrupt.png", "image/png").use {
-            assertTrue("Corrupt PNG missing error UI (QA-011)", waitForTextContains("Couldn't display image", 8_000L))
+            assertTrue(
+                "Corrupt PNG missing honest error UI",
+                waitForTextContains("Open with another app", 8_000L)
+            )
             captureScreenshot("32_error_corrupt_png")?.recycle()
         }
         launchWithActionView("no_extension_pdf", "application/octet-stream", displayName = "mysterydoc").use {

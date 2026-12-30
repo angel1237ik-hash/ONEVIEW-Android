@@ -21,6 +21,7 @@ adb shell dumpsys meminfo com.oneview.app | tee android/runtime-evidence/meminfo
 adb exec-out screencap -p > android/runtime-evidence/screenshots/00_adb_cold_start.png || true
 
 echo "=== Clearing Pre-Installed Packages Before Instrumentation Suite ==="
+adb shell rm -rf /data/local/tmp/oneview_qa || true
 adb shell am force-stop com.oneview.app || true
 adb uninstall com.oneview.app || true
 adb uninstall com.oneview.app.test || true
@@ -30,8 +31,7 @@ TEST_RC=0
 (cd android && ./gradlew :app:connectedDebugAndroidTest --stacktrace) 2>&1 | tee android/runtime-evidence/connected-test.log || TEST_RC=$?
 
 echo "=== Pulling Captured Screenshots ==="
-adb shell ls -la /storage/emulated/0/Android/data/com.oneview.app/files/qa_screenshots/ || true
-adb pull /storage/emulated/0/Android/data/com.oneview.app/files/qa_screenshots android/runtime-evidence/qa_pulled || true
+adb pull /data/local/tmp/oneview_qa android/runtime-evidence/qa_pulled || true
 if [ -d android/runtime-evidence/qa_pulled ]; then
   mv android/runtime-evidence/qa_pulled/*.png android/runtime-evidence/screenshots/ 2>/dev/null || true
   rm -rf android/runtime-evidence/qa_pulled

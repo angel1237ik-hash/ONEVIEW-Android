@@ -200,8 +200,9 @@ fun ViewerScreen(
         }
     }
 
-    DisposableEffect(activeSession) {
-        onDispose { activeSession?.close() }
+    val sessionToDispose = activeSession
+    DisposableEffect(sessionToDispose) {
+        onDispose { sessionToDispose?.close() }
     }
 
     // Persist reading position for paged formats (PDF, EPUB chapters, PPTX/ODP slides, XLSX/ODS sheets)

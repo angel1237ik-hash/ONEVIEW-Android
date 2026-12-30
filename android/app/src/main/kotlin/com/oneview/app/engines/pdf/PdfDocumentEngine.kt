@@ -203,6 +203,7 @@ class PdfDocumentSession(
         mutex.withLock {
             nativeLock.withLock {
                 if (closed) {
+                    Log.w(TAG, "Skipped render for page=${pageIndex + 1}: session already closed")
                     return@withContext Result.failure(ClosedPdfSessionException())
                 }
                 val startMs = SystemClock.elapsedRealtime()
@@ -254,6 +255,7 @@ class PdfDocumentSession(
                         throw lastOom ?: OutOfMemoryError("Unable to allocate PDF page bitmap")
                     }
                 } catch (ce: CancellationException) {
+                    Log.d(TAG, "Render cancelled on page=${pageIndex + 1}")
                     throw ce
                 } catch (t: Throwable) {
                     Log.w(TAG, "Render failed on page=${pageIndex + 1}: ${t.javaClass.simpleName}: ${t.message}")
