@@ -1,21 +1,32 @@
-# ONEVIEW — Native Build Status (Milestone 3 Pending CI)
+# ONEVIEW — Native Build Status (Milestone 3 Verified Green in CI)
 
 Last updated: **2026-12-29**
 
-## Last Verified Green CI Baseline (Milestone 2 — Run `#52578821764`)
-- **Commit:** `bf557647d1` (`angel1237ik-hash/ONEVIEW-Android`, `main`)
-- **Verified Passing:** SDK 36 & wrapper, `compileDebugKotlin` (32s), `assembleDebug` (18s), `testDebugUnitTest` (4s), `lintDebug` (44s), offline manifest check.
-- **Verified Artifacts:** `oneview-debug-apk` (**19.3 MB**, `sha256:f699f4bdf193e5c603ae96c4bf4e0edfc19ae80bb57ddcd90bcf871df121b134`), `oneview-android-reports` (**79.1 KB**, `sha256:d2a3e6d8ab2b2d52ec4180cac3c2ea4b40d4b8530a0b7dd5220f6f6866a75609`).
+## Latest Verified Green CI Build (Milestone 3 — Run `#52582978341`)
+- **Repository & Branch:** `angel1237ik-hash/ONEVIEW-Android` (`main`)
+- **Commit:** `bc62cb8bc3`
+- **Workflow Run:** [`#52582978341`](https://github.com/angel1237ik-hash/ONEVIEW-Android/actions/runs/52582978341) (Job duration: **3m 6s**)
+- **Verified Passing Steps:**
+  - `Set up JDK 17` / `Set up Android SDK` / `Install Android SDK 36 components` — **PASSED**
+  - `Validate Gradle Wrapper` / `Verify Gradle Wrapper & Projects` (Gradle `9.6.0`) — **PASSED**
+  - `Compile Debug Kotlin (includes KSP & Room)` — **PASSED**
+  - `Assemble Debug APK` — **PASSED**
+  - `Run JVM Unit Tests` (all 9 test classes & 30 genuine binary/text fixtures) — **PASSED**
+  - `Run Android Lint` (`0` errors after lowercasing `macroenabled` MIME filters) — **PASSED**
+  - `Verify offline-first manifest invariant` (`0` `INTERNET` / storage permissions) — **PASSED**
+  - `Upload Debug APK artifact` & `Upload Build Logs, Test & Lint Reports` — **PASSED**
+- **Verified Artifacts:**
+  - `oneview-debug-apk`: **19.3 MB** (`sha256:e753b3e28d18f71d020ed8d4a973b40ec2b9d9aed7dde84d3c806fcb66a4b4b3`)
+  - `oneview-android-reports`: **84.1 KB** (`sha256:c23206dee032b024d06bab6f52b2b87edf2432a784eef4f18c091a0015131804`)
 
-## Milestone 3 Local Changes Status (NOT Yet Executed in CI)
+## Milestone 3 Verification Matrix (CI vs Device)
 
 | Check | Status | Notes |
 | :--- | :--- | :--- |
-| New dependencies added | **NONE** | Pure Kotlin + Android framework APIs; APK expected ~19.3 MB. |
-| Real fixture generation | **COMPLETED** | 30 binary/text fixtures in `android/app/src/test/resources/fixtures/`, 27 in `/test-samples/`. |
-| Kotlin & Manifest static pre-flight | Run below | Checked across all `.kt` files + `AndroidManifest.xml` `<uses-permission>` count == `0`. |
-| `:app:compileDebugKotlin` (Milestone 3) | **PENDING SYNC** | Waiting for sync to `angel1237ik-hash/ONEVIEW-Android` (`main`). |
-| `:app:assembleDebug` (Milestone 3) | **PENDING SYNC** | Not claimed passed until CI completes. |
-| `:app:testDebugUnitTest` (9 test classes, incl. `RealFixturesIntegrationTest`) | **PENDING SYNC** | Not claimed passed until CI completes. |
-| `:app:lintDebug` (Milestone 3) | **PENDING SYNC** | Not claimed passed until CI completes. |
-| Physical-device / emulator testing | **BLOCKED** | No Android device, emulator, or `adb` available in this environment. |
+| New external Gradle dependencies | **NONE** | Pure Kotlin + Android framework APIs; APK size remains **19.3 MB**. |
+| Real fixture generation | **VERIFIED** | 30 genuine binary/text fixtures in `android/app/src/test/resources/fixtures/`, 27 in `/test-samples/`. |
+| `:app:compileDebugKotlin` (including KSP & Room) | **PASSED (CI `#52582978341`)** | Verified cleanly on GitHub Actions `ubuntu-latest`. |
+| `:app:assembleDebug` | **PASSED (CI `#52582978341`)** | Produced signed debug APK **19.3 MB**. |
+| `:app:testDebugUnitTest` | **PASSED (CI `#52582978341`)** | All 9 unit/integration test classes passed cleanly. |
+| `:app:lintDebug` | **PASSED (CI `#52582978341`)** | Fixed 9 `IntentFilterMimeType` errors from run `#52582210783`; now **0 errors**. |
+| Physical-device / emulator runtime testing | **BLOCKED (No Device)** | No physical Android device, emulator, or `adb` is available in this environment. Install `oneview-debug-apk` on hardware to test interactive gestures, `PdfRenderer`, `WebView`, and `ACTION_VIEW`/`ACTION_SEND` intents. |

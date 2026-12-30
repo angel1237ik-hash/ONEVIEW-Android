@@ -3,6 +3,7 @@ import {
   FileUp,
   MoreHorizontal,
   FolderOpen,
+  Smartphone,
 } from 'lucide-react';
 import {CATEGORY_META, type DocumentCategory, type DocumentRecord} from '../../core/models';
 import {
@@ -24,6 +25,8 @@ type Props = {
   onDocMenu: (doc: DocumentRecord, e: React.MouseEvent) => void;
   onToggleFavorite: (doc: DocumentRecord, e: React.MouseEvent) => void;
   onViewAllFiles: () => void;
+  showInstallAction?: boolean;
+  onOpenInstall?: () => void;
 };
 
 const PRIMARY_CATEGORIES: DocumentCategory[] = [
@@ -48,6 +51,8 @@ export function HomeScreen({
   onDocMenu,
   onToggleFavorite,
   onViewAllFiles,
+  showInstallAction = false,
+  onOpenInstall,
 }: Props) {
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -60,13 +65,25 @@ export function HomeScreen({
   return (
     <div className="max-w-5xl mx-auto px-5 sm:px-6 lg:px-10 py-6 md:py-8 space-y-7">
       {/* Header */}
-      <header className="space-y-0.5">
-        <p className="text-[12px] font-semibold text-[var(--ov-muted)] tracking-wide">
-          ONEVIEW
-        </p>
-        <h1 className="text-[29px] sm:text-[34px] font-bold tracking-tight text-[var(--ov-text)] leading-tight">
-          Documents.
-        </h1>
+      <header className="flex items-start justify-between gap-4">
+        <div className="space-y-0.5">
+          <p className="text-[12px] font-semibold text-[var(--ov-muted)] tracking-wide">
+            ONEVIEW
+          </p>
+          <h1 className="text-[29px] sm:text-[34px] font-bold tracking-tight text-[var(--ov-text)] leading-tight">
+            Documents.
+          </h1>
+        </div>
+        {showInstallAction && onOpenInstall && (
+          <button
+            type="button"
+            onClick={onOpenInstall}
+            className="h-10 px-3.5 rounded-xl bg-[var(--ov-surface)] border border-[var(--ov-divider)] text-[13px] font-medium text-[var(--ov-text)] inline-flex items-center gap-2 hover:bg-[var(--ov-elevated)] transition-colors whitespace-nowrap shrink-0 mt-1"
+          >
+            <Smartphone size={16} className="text-[var(--ov-accent)]" />
+            <span>Install app</span>
+          </button>
+        )}
       </header>
 
       {/* Search + primary Open action */}

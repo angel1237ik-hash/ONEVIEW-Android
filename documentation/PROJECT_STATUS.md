@@ -1,16 +1,16 @@
 # ONEVIEW — Project Status
 
-- **Current Phase:** Milestone 3 (Real-World Reliability & Compatibility — Implemented Locally, Pending CI Verification)
+- **Current Phase:** Milestone 3 (Real-World Reliability & Compatibility — **VERIFIED GREEN IN CI**)
 - **Last Updated:** 2026-12-29
-- **Last Verified Green CI Baseline:** Run [`#52578821764`](https://github.com/angel1237ik-hash/ONEVIEW-Android/actions/runs/52578821764) (`bf557647d1`, **19.3 MB** APK, all 14 steps green)
+- **Latest Verified Green CI Run:** [`#52582978341`](https://github.com/angel1237ik-hash/ONEVIEW-Android/actions/runs/52582978341) (`bc62cb8bc3`, `3m 6s` total, **19.3 MB** Debug APK, all build/test/lint/manifest steps green)
 
-## Completed Locally in Milestone 3 (Pending GitHub Actions CI Run)
+## Completed & Verified in Milestone 3
 - **Critical In-App File Picker Fix (`OneViewNavHost.kt`):** Expanded `openDocumentLauncher` MIME list so users can pick DOCX/DOCM/DOTX, XLSX/XLSM/XLTX, PPTX/PPTM/PPSX, ODT, ODS, ODP, EPUB, HTML/XHTML, SVG, RTF, ZIP, CBZ, JAR, TAR, GZ, and TGZ directly inside ONEVIEW (previously only PDF/text/images were selectable).
 - **External Intent & Metadata Hardening (`FilenameHelper.kt`, `FileDetector.kt`, `MainActivity.kt`, `AndroidManifest.xml`, `FormatRegistry.kt`):**
   - Added pure JVM-testable `FilenameHelper` (URL-decoded `%20`/`%2E` names, stripped control chars/slashes, safe dotfile handling, `.tar.gz`/`.tgz` detection).
   - Fixed `FileDetector.readHeaderBytes()` to loop until EOF/256 bytes for slow cloud `ContentProvider`s and detect 0-byte empty files reliably.
   - Added `DocumentError.EmptyDocument` routed before engines inside `DocumentRouter.kt`.
-  - Aligned `AndroidManifest.xml` MIME filters across `ACTION_VIEW`, `ACTION_SEND`, and `ACTION_SEND_MULTIPLE` for macro/template OOXML, `application/vnd.comicbook+zip`, `text/x-markdown`, and `application/java-archive` (**zero** network or broad storage permissions).
+  - Aligned `AndroidManifest.xml` (**117 scoped lowercase MIME entries**) across `ACTION_VIEW`, `ACTION_SEND`, and `ACTION_SEND_MULTIPLE` including lowercase OOXML macroenabled/template types, `application/vnd.comicbook+zip`, `text/x-markdown`, and `application/java-archive` (**0 `<uses-permission>` entries**).
   - Added non-blocking notice when `ACTION_SEND_MULTIPLE` shares multiple files.
 - **Memory, Performance & Rendering Hardening:**
   - `PdfDocumentEngine.kt` — fixed `renderer.pageCount` logged after `close()`, added `FileTooLarge` handling on unseekable 100 MB cache limit, and added a bounded **3-page LRU bitmap cache** with clean eviction on `close()`.
@@ -26,6 +26,7 @@
 ## Verification Status (Strict Distinction)
 | Check | Status | Notes |
 | :--- | :--- | :--- |
-| Milestone 2 Baseline CI (`#52578821764`, `bf557647d1`) | **PASSED** | `compileDebugKotlin` (32s), `assembleDebug` (18s), `testDebugUnitTest` (4s), `lintDebug` (44s), `oneview-debug-apk` (**19.3 MB**). |
-| Milestone 3 CI Build / Unit Tests / Lint | **PENDING SYNC** | Implemented locally; awaiting GitHub sync & new Actions run on `angel1237ik-hash/ONEVIEW-Android`. |
-| Physical Device / Emulator Testing | **BLOCKED** | No Android device, emulator, or `adb` available in this environment. |
+| Milestone 3 CI Build (`#52582978341`, `bc62cb8bc3`) | **PASSED** | `compileDebugKotlin` (including KSP & Room) and `assembleDebug` (**19.3 MB** APK) passed (`0` warnings/errors blocking build). |
+| Milestone 3 JVM Unit & Fixture Tests | **PASSED** | `:app:testDebugUnitTest` passed across all 9 test classes & 30 real fixtures (`RealFixturesIntegrationTest`, `FilenameAndEdgeCaseTest`, etc.). |
+| Milestone 3 Android Lint & Manifest Invariant | **PASSED** | `:app:lintDebug` passed with `0` errors; `AndroidManifest.xml` has `0` `<uses-permission>` entries. |
+| Physical Device / Emulator Testing | **BLOCKED** | No Android device, emulator, or `adb` available in this environment; runtime UI, touch/zoom, WebView rendering, and third-party share sheets require device testing. |

@@ -1,12 +1,13 @@
 # ONEVIEW — Changelog
 
-## 0.3.0 — Milestone 3 Real-World Reliability & Compatibility (2026-12-29, Pending CI)
+## 0.3.0 — Milestone 3 Real-World Reliability & Compatibility (2026-12-29, Verified CI `#52582978341`)
 ### Fixed
 - **In-App File Picker (`OneViewNavHost.kt`):** Added all missing DOCX/DOCM/DOTX, XLSX/XLSM/XLTX, PPTX/PPTM/PPSX, ODT, ODS, ODP, EPUB, HTML/XHTML, SVG, RTF, ZIP, CBZ, JAR, TAR, GZ, and TGZ MIME types so users can open every supported format from inside ONEVIEW.
 - **PDF Reliability & Caching (`PdfDocumentEngine.kt`):** Fixed `renderer.pageCount` logged after `close()`, added `FileTooLarge` handling on unseekable 100 MB cache limit, and added a bounded 3-page LRU bitmap cache with clean disposal.
 - **WebView Leak & CBZ OOM Prevention (`RichViewerComponents.kt`):** Destroyed native `WebView` on `DisposableEffect`, replaced `html.hashCode()` tag check with exact string tracking, added power-of-2 `decodeSampledBitmap` downsampling for CBZ/ZIP image previews, and made archive entry loading cancellable.
 - **Archive & Empty-File Edge Cases (`SafeZipReader.kt`, `ArchiveDocumentEngine.kt`, `DocumentRouter.kt`, `DocumentModels.kt`):** Added standalone `.gz` vs `.tar.gz` auto-detection + bounded `.gz` text preview, `PK` header validation so corrupt/empty ZIPs fail honestly, encrypted ZIP detection, safe TAR truncation, and `DocumentError.EmptyDocument` for 0-byte files.
-- **External Provider Hardening (`FilenameHelper.kt`, `FileDetector.kt`, `MainActivity.kt`, `AndroidManifest.xml`, `FormatRegistry.kt`):** Looped header sniffing for slow cloud providers, URL-decoded/sanitized filenames, dotfile extension guard, `Toast` notice for `ACTION_SEND_MULTIPLE`, and aligned OOXML macro/template, `comicbook+zip`, `text/x-markdown`, and JAR MIME filters (zero network/storage permissions).
+- **External Provider Hardening (`FilenameHelper.kt`, `FileDetector.kt`, `MainActivity.kt`, `AndroidManifest.xml`, `FormatRegistry.kt`):** Looped header sniffing for slow cloud providers, URL-decoded/sanitized filenames, dotfile extension guard, `Toast` notice for `ACTION_SEND_MULTIPLE`, and aligned 117 lowercase OOXML macroenabled/template, `comicbook+zip`, `text/x-markdown`, and JAR MIME filters (zero network/storage permissions).
+- **CI Diagnostics & Fixture Validation (`.github/workflows/android-ci.yml`, `sample.pptx`):** Added JUnit XML and Android Lint XML error extractors to CI annotations and fixed an unclosed `</a:txBody>` tag in `sample.pptx` caught by `RealFixturesIntegrationTest` (CI `#52581183352`).
 - **Startup Cache Hygiene (`OneViewApplication.kt`):** Cleans orphaned `viewer_tmp/` files on startup.
 
 ### Added
@@ -14,9 +15,9 @@
 - **Navigation, Zoom & Accessibility (`ViewerScreen.kt`):** Tap-to-jump `PageJumpDialog` (48dp touch targets & TalkBack labels), double-tap zoom + clamped pan bounds on PDF/images, per-URI search/dialog state reset, and enriched File Details dialog.
 - **Real Fixture Suite & Integration Tests:** Generated 30 genuine binary/text fixtures in `android/app/src/test/resources/fixtures/` (27 mirrored in `/test-samples/`), added `RealFixturesIntegrationTest.kt` and `FilenameAndEdgeCaseTest.kt` (9 test classes total), and added `/documentation/LEGACY_FORMATS_INVESTIGATION.md`.
 
-### Pending / Not Tested
-- Milestone 3 compilation, 9-class unit test suite, lint, and APK rebuild are **pending GitHub sync & Actions CI**.
-- Physical Android device/emulator testing remains **blocked** without a device/emulator.
+### Verified CI & Remaining Limits
+- **GitHub Actions Run `#52582978341` (`bc62cb8bc3`):** Passed `compileDebugKotlin`, `assembleDebug`, `testDebugUnitTest` (all 9 test classes & 30 real fixtures), `lintDebug` (0 errors), and offline manifest invariant (0 permissions); uploaded **`oneview-debug-apk` (19.3 MB, `sha256:e753b3e28d18f71d020ed8d4a973b40ec2b9d9aed7dde84d3c806fcb66a4b4b3`)** and **`oneview-android-reports` (84.1 KB)**.
+- Physical Android device/emulator testing remains **blocked** without an Android device or emulator.
 
 ## 0.2.0 — Milestone 2 Offline Document Engines (2026-12-29, Verified CI `#52578821764`)
 ### Added (Pure Kotlin — Zero New External Dependencies)

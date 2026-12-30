@@ -39,6 +39,8 @@ import {FilesScreen} from './components/screens/FilesScreen';
 import {SavedScreen} from './components/screens/SavedScreen';
 import {SettingsScreen} from './components/screens/SettingsScreen';
 import {DocumentViewerShell} from './components/viewer/DocumentViewerShell';
+import {InstallAppModal, OfflineIndicator} from './components/ui/InstallAppModal';
+import {usePWAInstall} from './hooks/usePWAInstall';
 
 type NavItem = {id: PrimaryTab; label: string; icon: React.ReactNode};
 
@@ -59,7 +61,9 @@ export default function App() {
   const [activeBlob, setActiveBlob] = useState<Blob | null>(null);
   const [menuDoc, setMenuDoc] = useState<DocumentRecord | null>(null);
   const [detailsDoc, setDetailsDoc] = useState<DocumentRecord | null>(null);
+  const [installOpen, setInstallOpen] = useState(false);
   const [dragActive, setDragActive] = useState(false);
+  const pwa = usePWAInstall();
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const liveBlobsRef = useRef<Map<string, Blob>>(new Map());
@@ -367,6 +371,8 @@ export default function App() {
                     setFilesCategory('all');
                     setActiveTab('files');
                   }}
+                  showInstallAction={!pwa.isInstalled}
+                  onOpenInstall={() => setInstallOpen(true)}
                 />
               )}
 
@@ -413,6 +419,8 @@ export default function App() {
                       setDocs((prev) => prev.map((d) => ({...d, hasLocalBlob: false})))
                     );
                   }}
+                  onOpenInstall={() => setInstallOpen(true)}
+                  isInstalled={pwa.isInstalled}
                   docCount={docs.length}
                 />
               )}
@@ -555,6 +563,18 @@ export default function App() {
           </dl>
         )}
       </OneViewDialog>
+
+      <InstallAppModal
+        open={installOpen}
+        onClose={() => setInstallOpen(false)}
+        isInstallable={pwa.isInstallable}
+        isInstalled={pwa.isInstalled}
+        isIOS={pwa.isIOS}
+        isAndroid={pwa.isAndroid}
+        onInstallPwa={pwa.install}
+      />
+
+      <OfflineIndicator />
     </div>
   );
 }

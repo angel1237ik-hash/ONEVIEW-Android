@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   Info,
   FolderCode,
+  Smartphone,
 } from 'lucide-react';
 import type {
   AccentChoice,
@@ -22,6 +23,8 @@ type Props = {
   onUpdatePrefs: (next: AppPreferences) => void;
   onClearRecent: () => void;
   onClearCache: () => void;
+  onOpenInstall?: () => void;
+  isInstalled?: boolean;
   docCount: number;
 };
 
@@ -73,6 +76,8 @@ export function SettingsScreen({
   onUpdatePrefs,
   onClearRecent,
   onClearCache,
+  onOpenInstall,
+  isInstalled = false,
   docCount,
 }: Props) {
   const [subView, setSubView] = useState<'main' | 'formats' | 'android'>('main');
@@ -377,12 +382,35 @@ export function SettingsScreen({
             <ChevronRight size={17} className="text-[var(--ov-muted)]" />
           </button>
 
+          {onOpenInstall && (
+            <button
+              type="button"
+              onClick={onOpenInstall}
+              className="w-full p-4 flex items-center justify-between gap-3 hover:bg-[var(--ov-elevated)] transition-colors text-left"
+            >
+              <div className="flex items-center gap-3">
+                <Smartphone size={18} className="text-[var(--ov-accent)]" />
+                <div>
+                  <div className="text-[15px] font-medium text-[var(--ov-text)]">
+                    Install on mobile
+                  </div>
+                  <div className="text-[13px] text-[var(--ov-muted)]">
+                    {isInstalled
+                      ? 'Installed as a standalone app — also download the Android APK.'
+                      : 'Add to home screen for offline use or download the Android APK.'}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight size={17} className="text-[var(--ov-muted)]" />
+            </button>
+          )}
+
           <div className="p-4 flex items-center gap-3">
             <Info size={18} className="text-[var(--ov-muted)]" />
             <div>
               <div className="text-[15px] font-medium text-[var(--ov-text)]">ONEVIEW</div>
               <div className="text-[13px] text-[var(--ov-muted)]">
-                Version 0.1.0 · Milestone 1 foundation
+                Version 0.3.0 · Offline-first document viewer
               </div>
             </div>
           </div>
