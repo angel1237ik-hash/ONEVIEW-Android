@@ -209,6 +209,8 @@ jobs:
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
+          NOTICE_BLOB=$(python3 -c 'import sys; txt=open(sys.argv[1], errors="ignore").read().strip(); print(txt[:3500].replace("%","%25").replace("\r","%0D").replace("\n","%0A"))' "$REPORT")
+          echo "::notice title=ONEVIEW Unsigned Release Inspection::${NOTICE_BLOB}"
 
       - name: Upload Unsigned Release Validation Reports
         if: always()

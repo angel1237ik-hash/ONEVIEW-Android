@@ -33,8 +33,13 @@ TEST_RC=0
 echo "=== Pulling Captured Screenshots ==="
 adb pull /data/local/tmp/oneview_qa android/runtime-evidence/qa_pulled || true
 if [ -d android/runtime-evidence/qa_pulled ]; then
-  mv android/runtime-evidence/qa_pulled/*.png android/runtime-evidence/screenshots/ 2>/dev/null || true
+  find android/runtime-evidence/qa_pulled -maxdepth 2 -type f -name '*.png' -exec mv {} android/runtime-evidence/screenshots/ \; 2>/dev/null || true
   rm -rf android/runtime-evidence/qa_pulled
+fi
+adb pull /sdcard/Android/data/com.oneview.app/files/qa_screenshots android/runtime-evidence/ext_pulled || true
+if [ -d android/runtime-evidence/ext_pulled ]; then
+  find android/runtime-evidence/ext_pulled -maxdepth 2 -type f -name '*.png' -exec mv -n {} android/runtime-evidence/screenshots/ \; 2>/dev/null || true
+  rm -rf android/runtime-evidence/ext_pulled
 fi
 ls -lh android/runtime-evidence/screenshots/ | tee android/runtime-evidence/screenshot-index.txt || true
 
@@ -80,7 +85,7 @@ for xf in xml_files:
 PY
 
 echo "=== Runtime Summary ==="
-SHOT_COUNT=$(find android/runtime-evidence/screenshots -name '*.png' -size +1k 2>/dev/null | wc -l | tr -d ' ')
+SHOT_COUNT=$(find android/runtime-evidence/screenshots -type f -name '*.png' -size +1k 2>/dev/null | wc -l | tr -d ' ')
 FATAL_COUNT=$(grep -c 'FATAL EXCEPTION' android/runtime-evidence/logcat-full.txt 2>/dev/null || true)
 ANR_COUNT=$(grep -c 'ANR in com\.oneview\.app' android/runtime-evidence/logcat-full.txt 2>/dev/null || true)
 PDF_OPEN_COUNT=$(grep -c 'PDF opened successfully' android/runtime-evidence/logcat-full.txt 2>/dev/null || true)

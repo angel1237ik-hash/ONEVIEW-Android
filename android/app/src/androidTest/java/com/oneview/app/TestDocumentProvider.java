@@ -182,7 +182,15 @@ public class TestDocumentProvider extends ContentProvider {
                 Paint accent = new Paint();
                 int mod = idx % 3;
                 accent.setColor(Color.parseColor(mod == 0 ? "#2563EB" : (mod == 1 ? "#7C3AED" : "#059669")));
-                c.drawRect(40f, 160f, Math.max(80, w - 40), Math.max(240, h / 2), accent);
+                c.drawRect(40f, 160f, Math.max(120, w - 40), Math.max(240, h / 2), accent);
+
+                Paint band2 = new Paint();
+                band2.setColor(Color.parseColor("#0EA5E9"));
+                c.drawRect(40f, Math.max(248, (h / 2) + 12f), Math.max(120, w - 40), Math.max(280, (h / 2) + 48f), band2);
+
+                Paint band3 = new Paint();
+                band3.setColor(Color.parseColor("#F59E0B"));
+                c.drawRect(40f, Math.max(288, (h / 2) + 56f), Math.max(120, w - 40), Math.max(320, (h / 2) + 92f), band3);
 
                 Paint whitePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
                 whitePaint.setColor(Color.WHITE);

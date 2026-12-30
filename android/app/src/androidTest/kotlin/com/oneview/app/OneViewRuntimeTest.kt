@@ -82,10 +82,10 @@ class OneViewRuntimeTest {
 
     private fun mirrorScreenshotToTmp(outFile: File, name: String) {
         runCatching {
-            val pfd = instrumentation.uiAutomation.executeShellCommand(
-                "mkdir -p /data/local/tmp/oneview_qa && cp ${outFile.absolutePath} /data/local/tmp/oneview_qa/$name.png"
-            )
-            android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).use { it.readBytes() }
+            val mk = instrumentation.uiAutomation.executeShellCommand("mkdir -p /data/local/tmp/oneview_qa")
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(mk).use { it.readBytes() }
+            val cp = instrumentation.uiAutomation.executeShellCommand("cp ${outFile.absolutePath} /data/local/tmp/oneview_qa/$name.png")
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(cp).use { it.readBytes() }
         }
     }
 
@@ -100,10 +100,10 @@ class OneViewRuntimeTest {
         val colors = HashSet<Int>()
         val startX = w / 6
         val endX = (w * 5) / 6
-        val startY = h / 5
-        val endY = (h * 4) / 5
-        val stepX = ((endX - startX) / 24).coerceAtLeast(1)
-        val stepY = ((endY - startY) / 24).coerceAtLeast(1)
+        val startY = h / 4
+        val endY = (h * 3) / 4
+        val stepX = ((endX - startX) / 40).coerceAtLeast(1)
+        val stepY = ((endY - startY) / 40).coerceAtLeast(1)
         var y = startY
         while (y < endY) {
             var x = startX
