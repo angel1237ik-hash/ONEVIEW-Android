@@ -166,6 +166,18 @@ class OneViewRuntimeTest {
         }
     }
 
+    private fun waitForAnyRenderedPdfPage(timeoutMs: Long = 12_000L): Boolean {
+        return try {
+            composeRule.waitUntil(timeoutMillis = timeoutMs) {
+                composeRule.onAllNodes(hasContentDescription("Page 1") or hasContentDescription("Page 2"))
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     private fun assertNoCrashTextVisible(contextLabel: String) {
         val unexpectedCrash = composeRule.onAllNodesWithText("Unfortunately", substring = true, ignoreCase = true)
             .fetchSemanticsNodes().isNotEmpty()
@@ -328,10 +340,13 @@ class OneViewRuntimeTest {
         launchWithActionView("empty.pdf", "application/pdf").use {
             assertTrue("Empty PDF did not show error UI", waitForTextContains("Open with another app"))
         }
-        // Repeated open/close stress cycle (8 consecutive opens)
+        // Repeated open/close stress cycle (8 consecutive opens; Room DB restores Page 2 from t02)
         repeat(8) { idx ->
             launchWithActionView("generated_sample.pdf", "application/pdf").use {
-                assertTrue("Stress cycle #$idx failed to render PDF", waitForContentDescription("Page 1", 10_000L))
+                assertTrue(
+                    "Stress cycle #$idx failed to render PDF",
+                    waitForAnyRenderedPdfPage(10_000L)
+                )
             }
         }
     }

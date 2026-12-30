@@ -48,6 +48,8 @@ adb shell dumpsys meminfo com.oneview.app | tee android/runtime-evidence/meminfo
 adb logcat -d -v threadtime > android/runtime-evidence/logcat-full.txt || true
 grep -n -A 12 -E 'FATAL EXCEPTION|ANR in com\.oneview\.app' android/runtime-evidence/logcat-full.txt > android/runtime-evidence/logcat-crashes.txt || true
 grep -nE 'ONEVIEW_PDF|ONEVIEW_QA|FATAL EXCEPTION|AndroidRuntime|ANR in com\.oneview\.app|SecurityException' android/runtime-evidence/logcat-full.txt > android/runtime-evidence/logcat-highlights.txt || true
+grep -n 'ONEVIEW_PDF' android/runtime-evidence/logcat-full.txt > android/runtime-evidence/logcat-pdf.txt || true
+grep -nE 'MEMINFO|TOTAL PSS|Native Heap|Dalvik Heap|Views:' android/runtime-evidence/meminfo-post.txt | head -n 15 > android/runtime-evidence/meminfo-summary.txt || true
 
 echo "=== Parsing Connected Test JUnit XML Results ==="
 python3 - <<'PY' | tee android/runtime-evidence/junit-summary.txt
@@ -134,11 +136,10 @@ parts = []
 for label, path, limit in [
     ("SUMMARY", "android/runtime-evidence/runtime-summary.txt", 400),
     ("DEVICE", "android/runtime-evidence/device-info.txt", 250),
-    ("COLD_START", "android/runtime-evidence/cold-start.txt", 400),
-    ("JUNIT", "android/runtime-evidence/junit-summary.txt", 2600),
-    ("CRASHES", "android/runtime-evidence/logcat-crashes.txt", 1800),
-    ("LOGCAT_PDF", "android/runtime-evidence/logcat-highlights.txt", 2200),
-    ("SHOTS", "android/runtime-evidence/screenshot-index.txt", 1600),
+    ("COLD_START", "android/runtime-evidence/cold-start.txt", 350),
+    ("MEMINFO", "android/runtime-evidence/meminfo-summary.txt", 700),
+    ("JUNIT", "android/runtime-evidence/junit-summary.txt", 1800),
+    ("CRASHES", "android/runtime-evidence/logcat-crashes.txt", 800),
 ]:
     if os.path.exists(path):
         txt = open(path, errors="ignore").read().strip()
@@ -149,5 +150,22 @@ print(msg.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"))
 PY
 )
 echo "::${LEVEL} title=ONEVIEW Emulator Runtime Report (exit=${TEST_RC})::${SUMMARY_BLOB}"
+
+TELEMETRY_BLOB=$(python3 - <<'PY'
+import os
+parts = []
+for label, path, limit in [
+    ("LOGCAT_PDF", "android/runtime-evidence/logcat-pdf.txt", 2400),
+    ("SHOTS", "android/runtime-evidence/screenshot-index.txt", 1600),
+]:
+    if os.path.exists(path):
+        txt = open(path, errors="ignore").read().strip()
+        if txt:
+            parts.append(f"[{label}]\n{txt[:limit]}")
+msg = "\n\n".join(parts)
+print(msg.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"))
+PY
+)
+echo "::notice title=ONEVIEW PDF & Screenshot Telemetry::${TELEMETRY_BLOB}"
 
 exit "$TEST_RC"
