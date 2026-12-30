@@ -30,13 +30,19 @@ TEST_RC=0
 (cd android && ./gradlew :app:connectedDebugAndroidTest --stacktrace) 2>&1 | tee android/runtime-evidence/connected-test.log || TEST_RC=$?
 
 echo "=== Pulling Captured Screenshots ==="
-adb pull /sdcard/Android/data/com.oneview.app/files/qa_screenshots/. android/runtime-evidence/screenshots/ || true
+adb shell ls -la /storage/emulated/0/Android/data/com.oneview.app/files/qa_screenshots/ || true
+adb pull /storage/emulated/0/Android/data/com.oneview.app/files/qa_screenshots android/runtime-evidence/qa_pulled || true
+if [ -d android/runtime-evidence/qa_pulled ]; then
+  mv android/runtime-evidence/qa_pulled/*.png android/runtime-evidence/screenshots/ 2>/dev/null || true
+  rm -rf android/runtime-evidence/qa_pulled
+fi
 ls -lh android/runtime-evidence/screenshots/ | tee android/runtime-evidence/screenshot-index.txt || true
 
 echo "=== Post-Suite Memory & Logcat ==="
 adb shell dumpsys meminfo com.oneview.app | tee android/runtime-evidence/meminfo-post.txt || true
 adb logcat -d -v threadtime > android/runtime-evidence/logcat-full.txt || true
-grep -nE 'ONEVIEW_PDF|ONEVIEW_QA|FATAL EXCEPTION|AndroidRuntime|ANR in com\.oneview\.app|E/StrictMode|SecurityException' android/runtime-evidence/logcat-full.txt > android/runtime-evidence/logcat-highlights.txt || true
+grep -n -A 12 -E 'FATAL EXCEPTION|ANR in com\.oneview\.app' android/runtime-evidence/logcat-full.txt > android/runtime-evidence/logcat-crashes.txt || true
+grep -nE 'ONEVIEW_PDF|ONEVIEW_QA|FATAL EXCEPTION|AndroidRuntime|ANR in com\.oneview\.app|SecurityException' android/runtime-evidence/logcat-full.txt > android/runtime-evidence/logcat-highlights.txt || true
 
 echo "=== Parsing Connected Test JUnit XML Results ==="
 python3 - <<'PY' | tee android/runtime-evidence/junit-summary.txt
@@ -47,8 +53,14 @@ if not xml_files:
     print("NO_ANDROID_TEST_XML_FOUND")
 for xf in xml_files:
     root = ET.parse(xf).getroot()
-    print(f"SUITE: {root.attrib.get('name')} tests={root.attrib.get('tests')} failures={root.attrib.get('failures')} errors={root.attrib.get('errors')} skipped={root.attrib.get('skipped')} time={root.attrib.get('time')}s")
-    for tc in root.findall("testcase"):
+    suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
+    for suite in suites:
+        print(f"SUITE: {suite.attrib.get('name')} tests={suite.attrib.get('tests')} failures={suite.attrib.get('failures')} errors={suite.attrib.get('errors')} skipped={suite.attrib.get('skipped')} time={suite.attrib.get('time')}s")
+    tcs = list(root.iter("testcase"))
+    if not tcs:
+        print("RAW_XML_PREVIEW:")
+        print(open(xf, errors="ignore").read()[:1500])
+    for tc in tcs:
         name = tc.attrib.get("name")
         t = tc.attrib.get("time", "?")
         fail = tc.find("failure")
@@ -107,7 +119,6 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   } >> "$GITHUB_STEP_SUMMARY"
 fi
 
-# Emit compact GitHub annotation (always visible even without auth log download)
 LEVEL="notice"
 if [ "$TEST_RC" -ne 0 ]; then
   LEVEL="error"
@@ -120,8 +131,9 @@ for label, path, limit in [
     ("DEVICE", "android/runtime-evidence/device-info.txt", 250),
     ("COLD_START", "android/runtime-evidence/cold-start.txt", 400),
     ("JUNIT", "android/runtime-evidence/junit-summary.txt", 2600),
-    ("LOGCAT", "android/runtime-evidence/logcat-highlights.txt", 2200),
-    ("SHOTS", "android/runtime-evidence/screenshot-index.txt", 1400),
+    ("CRASHES", "android/runtime-evidence/logcat-crashes.txt", 1800),
+    ("LOGCAT_PDF", "android/runtime-evidence/logcat-highlights.txt", 2200),
+    ("SHOTS", "android/runtime-evidence/screenshot-index.txt", 1600),
 ]:
     if os.path.exists(path):
         txt = open(path, errors="ignore").read().strip()
