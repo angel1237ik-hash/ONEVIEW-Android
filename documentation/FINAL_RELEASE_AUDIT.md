@@ -1,9 +1,10 @@
 # ONEVIEW — Final Release Audit Report
 
-- **Date:** 2026-12-29
+- **Date:** 2026-12-29 (superseded by 2026-12-30 QA Audit in [`COMPREHENSIVE_QA_REPORT.md`](./COMPREHENSIVE_QA_REPORT.md))
 - **Target Platform:** Native Android Kotlin + Jetpack Compose (`com.oneview.app`, `minSdk 26`, `compileSdk 36`, `targetSdk 36`)
 - **Live Connected Repository:** `https://github.com/angel1237ik-hash/ONEVIEW-Android` (`main`)
-- **Last Verified Green CI Run:** [`#52582978341`](https://github.com/angel1237ik-hash/ONEVIEW-Android/actions/runs/52582978341) (`bc62cb8bc3`, **3m 6s**, **19.3 MB** Debug APK, all 14 steps green).
+- **Baseline Milestone 3 Green CI Run:** [`#52582978341`](https://github.com/angel1237ik-hash/ONEVIEW-Android/actions/runs/52582978341) (`bc62cb8bc3`, **3m 6s**, **19.3 MB** Debug APK, all 14 steps green).
+- **Latest QA Audit Green CI Run:** [`#52774322552`](https://github.com/angel1237ik-hash/ONEVIEW-Android/actions/runs/52774322552) (`2e0d3e6b13`, `v0.3.0` / `versionCode = 3`, **2m 21s**, **`20,904,696` bytes** direct-install APK, 10 test suites / 67 `@Test` methods / 33 fixtures, all 18 active steps green).
 
 ---
 

@@ -1,8 +1,27 @@
-# ONEVIEW — Native Build Status (Milestone 3 Verified Green in CI)
+# ONEVIEW — Native Build Status (QA Audit Verified Green in CI)
 
-Last updated: **2026-12-29**
+Last updated: **2026-12-30**
 
-## Latest Verified Green CI Build (Milestone 3 — Run `#52582978341`)
+## Latest Verified Green CI Build (QA Audit — Run `#52774322552`)
+- **Repository & Branch:** `angel1237ik-hash/ONEVIEW-Android` (`main`)
+- **Commit:** `2e0d3e6b13` (`versionCode = 3`, `versionName = "0.3.0"`)
+- **Workflow Run:** [`#52774322552`](https://github.com/angel1237ik-hash/ONEVIEW-Android/actions/runs/52774322552) (Job `163346827283`, duration: **141s / 2m 21s**)
+- **Verified Passing Steps (18/18 active green, failure annotation skipped):**
+  - `Compile Debug Kotlin (includes KSP & Room)` — **PASSED** (`24s`)
+  - `Assemble Debug APK` — **PASSED** (`16s`)
+  - `Run JVM Unit Tests` (**10 test classes, 67 `@Test` methods, 33 fixtures**) — **PASSED** (`4s`)
+  - `Run Android Lint` — **PASSED** (`39s`)
+  - `Verify offline-first manifest invariant` (`0` forbidden permissions in source) — **PASSED** (`0s`)
+  - `Inspect Built APK & Report Counts` (`0` forbidden permissions inside compiled APK binary) — **PASSED** (`0s`)
+  - `Upload Debug APK artifact` — **PASSED** (`2s`)
+  - `Publish direct-install APK release` — **PASSED** (`15s`)
+  - `Upload Build Logs, Test & Lint Reports` — **PASSED** (`1s`)
+- **Verified Direct-Install APK & Artifacts:**
+  - Raw release APK (`HTTP/2 200`): **`20,904,696` bytes** (`application/vnd.android.package-archive`, SHA-256 `6bb8d834a41ca05d4bfbc2eb6d9cbae6e07f855e5b1b3616bfd246df5f4d187b`, 177 ZIP entries, 17 DEX files, only AndroidX `libandroidx.graphics.path.so` & `libdatastore_shared_counter.so`).
+  - `oneview-debug-apk` artifact ZIP: **`20,282,232` bytes** (`sha256:b5c00d6ec918a9998e17ba347eb7e365bd71ec8247d433dd635516b70308300d`)
+  - `oneview-android-reports` artifact ZIP: **`89,962` bytes** (`sha256:0bf3e269dbdcd56bbaf5d1ecddd5beb9f0ba88c984999a726b2751a81b56911d`)
+
+## Prior Verified Green CI Build (Milestone 3 — Run `#52582978341`)
 - **Repository & Branch:** `angel1237ik-hash/ONEVIEW-Android` (`main`)
 - **Commit:** `bc62cb8bc3`
 - **Workflow Run:** [`#52582978341`](https://github.com/angel1237ik-hash/ONEVIEW-Android/actions/runs/52582978341) (Job duration: **3m 6s**)

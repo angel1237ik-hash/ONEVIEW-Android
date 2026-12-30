@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Test-only ContentProvider for serving real document fixtures via content:// URIs.
+             Merged ONLY into the androidTest APK, never into the main or release APK. -->
+        <provider
+            android:name="com.oneview.app.TestDocumentProvider"
+            android:authorities="com.oneview.app.test.documents"
+            android:exported="true"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

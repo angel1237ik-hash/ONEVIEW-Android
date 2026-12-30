@@ -8,7 +8,7 @@ Capability levels follow the master specification:
 - **Level 4:** Basic editing
 - **Level 5:** High-fidelity editing
 
-> **Android Build Status Note:** All Milestone 3 offline engines, MIME alignment, and 30-fixture integration tests passed GitHub Actions CI run [`#52582978341`](https://github.com/angel1237ik-hash/ONEVIEW-Android/actions/runs/52582978341) (`bc62cb8bc3`: `compileDebugKotlin`, `assembleDebug`, `testDebugUnitTest`, `lintDebug`, offline manifest check, `oneview-debug-apk` **19.3 MB**). Physical device/emulator runtime verification remains blocked without hardware.
+> **Android Build Status Note:** All offline engines, QA audit fixes (`QA-001`–`QA-018`), MIME alignment, and **33-fixture / 67-test** integration suites passed GitHub Actions CI run [`#52774322552`](https://github.com/angel1237ik-hash/ONEVIEW-Android/actions/runs/52774322552) (`2e0d3e6b13`, `v0.3.0` / `versionCode = 3`: `compileDebugKotlin`, `assembleDebug`, `testDebugUnitTest`, `lintDebug`, source & binary APK offline manifest checks, direct-install APK **`20,904,696` bytes**). Physical device/emulator runtime verification remains blocked without hardware.
 
 | Format Group | Extensions | MIME Types | Detection | Web Engine / Level | Android Engine / Level | Offline | Editing | Status | Limitations |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |

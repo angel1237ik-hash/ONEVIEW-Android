@@ -1,5 +1,21 @@
 # ONEVIEW — Changelog
 
+## 0.3.0 — Comprehensive QA Audit & Direct APK Release (2026-12-30, Verified CI `#52774322552`)
+### Fixed (18/18 QA Audit Defects — See `COMPREHENSIVE_QA_REPORT.md`)
+- **Versioning & Release (`build.gradle.kts`, `.github/workflows/android-ci.yml`):** Bumped `versionCode = 3`, `versionName = "0.3.0"` (`QA-001`); added automated rolling direct-install APK release (`#52772086231` / `#52774322552`) and `Inspect Built APK & Report Counts` binary verification step (`QA-018`).
+- **Data Loss, Crashes & Routing (`ViewerScreen.kt`, `RichViewerComponents.kt`, `SignatureSniffer.kt`):** Preserved `isFavorite` when `rememberReadingPosition` is disabled (`QA-002`); fixed duplicate-entry ZIP `LazyColumn` crash using `itemsIndexed` (`QA-003`); stopped misnamed ZIP/GZIP binaries from routing to `TEXT_ENGINE` (`QA-004`).
+- **Security & Parser Hardening (`SafeZipReader.kt`, `SafeXmlParser.kt`, `StructuredParsers.kt`, `OfficeParsers.kt`, `EpubParser.kt`):** Added cumulative TAR skip budget (`QA-005`), UTF-16LE/BE BOM decoding & internal DTD subset stripping before XXE checks (`QA-006`), slash-separated `on*` & unclosed SVG tag stripping, locked `TransformerFactory`, RTF supplementary Unicode via `Character.toChars` (`QA-008`), case-insensitive Office XML lookups & EPUB HTML entity title decoding (`QA-016`).
+- **Concurrency, OOM & MIME Aliases (`PdfDocumentEngine.kt`, `DocumentRouter.kt`, engines):** Added `ReentrantLock` guard around `PdfRenderer` render/close and uniform `OutOfMemoryError`/`ArchiveLimitException` → `FileTooLarge` mapping (`QA-007`); added 6 OOXML macro/template/slideshow fallback MIMEs & `text/x-markdown` (`QA-009`).
+- **UI, Accessibility & Web Companion (`FilesScreen.kt`, `SavedScreen.kt`, `ViewerScreen.kt`, `Theme.kt`, `SettingsScreen.kt`, `Components.kt`, `OneViewApplication.kt`, `OneViewNavHost.kt`, `/src/`):** Added `Web` chip (`QA-010`), corrupt image `onError` state (`QA-011`), compact EPUB bottom bar with overflow menu (`QA-012`), dynamic status/nav bar icon appearance (`QA-013`), Settings confirm dialog/toasts/`FlowRow`/updated copy (`QA-014`), background startup cache cleanup, vertical grid cards, file sizes, search clear button, PDF pan reset, scrollable password/details dialogs, 48 dp header target, TalkBack labels (`QA-015`), and updated web companion modal/settings (`QA-017`).
+
+### Added
+- `QaRegressionTest.kt` (11 new JVM regression tests) and 3 new fixtures (`sample_epub2.epub`, `sample_duplicates.zip`, `empty.zip`) — **67 `@Test` methods across 10 test classes and 33 fixtures**.
+- `/documentation/COMPREHENSIVE_QA_REPORT.md` and `/documentation/DIRECT_APK_DOWNLOAD.md`.
+
+### Verified CI & Remaining Limits
+- **GitHub Actions Run `#52774322552` (`2e0d3e6b13`, `141s`):** All 18 active steps green; raw APK live (`HTTP/2 200`, `20,904,696` bytes, SHA-256 `6bb8d834a41ca05d4bfbc2eb6d9cbae6e07f855e5b1b3616bfd246df5f4d187b`, 0 forbidden binary permissions).
+- Physical Android device/emulator testing remains **blocked** (final verdict: **READY FOR DEVICE ACCEPTANCE TESTING**).
+
 ## 0.3.0 — Milestone 3 Real-World Reliability & Compatibility (2026-12-29, Verified CI `#52582978341`)
 ### Fixed
 - **In-App File Picker (`OneViewNavHost.kt`):** Added all missing DOCX/DOCM/DOTX, XLSX/XLSM/XLTX, PPTX/PPTM/PPSX, ODT, ODS, ODP, EPUB, HTML/XHTML, SVG, RTF, ZIP, CBZ, JAR, TAR, GZ, and TGZ MIME types so users can open every supported format from inside ONEVIEW.
