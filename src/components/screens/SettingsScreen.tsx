@@ -35,35 +35,49 @@ const ANDROID_TREE_SUMMARY = `android/
 ├── gradle/libs.versions.toml
 └── app/
     ├── build.gradle.kts
-    └── src/main/
-        ├── AndroidManifest.xml
-        ├── res/values/{colors,strings,themes}.xml
-        └── kotlin/com/oneview/app/
-            ├── OneViewApplication.kt
-            ├── MainActivity.kt
-            ├── navigation/OneViewNavHost.kt
-            ├── core/
-            │   ├── model/DocumentModels.kt
-            │   ├── designsystem/{Color,Type,Shape,Theme,Components}.kt
-            │   ├── document/DocumentEngine.kt
-            │   ├── detection/{FormatRegistry,FileDetector}.kt
-            │   ├── routing/DocumentRouter.kt
-            │   ├── storage/UriDocumentAccess.kt
-            │   └── database/{OneViewDatabase,PreferencesStore}.kt
-            ├── engines/
-            │   ├── pdf/PdfDocumentEngine.kt
-            │   ├── text/TextDocumentEngine.kt
-            │   ├── image/ImageDocumentEngine.kt
-            │   └── office/OfficeEngineBoundary.kt
-            └── features/
-                ├── home/HomeScreen.kt
-                ├── files/FilesScreen.kt
-                ├── saved/SavedScreen.kt
-                ├── settings/SettingsScreen.kt
-                └── viewer/{ViewerScreen,ViewerViewModel}.kt
+    ├── proguard-rules.pro
+    └── src/
+        ├── main/
+        │   ├── AndroidManifest.xml
+        │   ├── res/values/{colors,strings,themes}.xml
+        │   └── kotlin/com/oneview/app/
+        │       ├── OneViewApplication.kt
+        │       ├── MainActivity.kt
+        │       ├── navigation/OneViewNavHost.kt
+        │       ├── core/
+        │       │   ├── model/DocumentModels.kt
+        │       │   ├── designsystem/{Color,Type,Shape,Theme,Components}.kt
+        │       │   ├── document/DocumentEngine.kt
+        │       │   ├── detection/{FormatRegistry,FileDetector,SignatureSniffer,FilenameHelper}.kt
+        │       │   ├── io/{SafeZipReader,SafeXmlParser,TextStreamDecoder}.kt
+        │       │   ├── routing/DocumentRouter.kt
+        │       │   ├── storage/UriDocumentAccess.kt
+        │       │   └── database/{OneViewDatabase,PreferencesStore}.kt
+        │       ├── engines/
+        │       │   ├── pdf/PdfDocumentEngine.kt
+        │       │   ├── text/TextDocumentEngine.kt
+        │       │   ├── image/ImageDocumentEngine.kt
+        │       │   ├── web/RichWebDocumentEngine.kt
+        │       │   ├── structured/StructuredParsers.kt
+        │       │   ├── office/{OfficeEngineBoundary,OfficeParsers,OfficeDocumentEngine}.kt
+        │       │   ├── epub/{EpubParser,EpubDocumentEngine}.kt
+        │       │   └── archive/ArchiveDocumentEngine.kt
+        │       └── features/
+        │           ├── home/HomeScreen.kt
+        │           ├── files/FilesScreen.kt
+        │           ├── saved/SavedScreen.kt
+        │           ├── settings/SettingsScreen.kt
+        │           └── viewer/{ViewerScreen,RichViewerComponents}.kt
+        └── test/
+            ├── kotlin/com/oneview/app/*.kt
+            └── resources/fixtures/*
 
 documentation/
 ├── PROJECT_STATUS.md
+├── NATIVE_BUILD_STATUS.md
+├── FINAL_RELEASE_AUDIT.md
+├── COMPREHENSIVE_QA_REPORT.md
+├── DIRECT_APK_DOWNLOAD.md
 ├── FORMAT_SUPPORT.md
 ├── ARCHITECTURE.md
 ├── DEPENDENCIES.md
@@ -153,13 +167,14 @@ export function SettingsScreen({
         <div className="rounded-2xl bg-[var(--ov-surface)] border border-[var(--ov-divider)] p-5 space-y-3">
           <p className="text-[14px] text-[var(--ov-text)] leading-relaxed">
             The native Android Kotlin/Jetpack Compose project is stored in the repository under{' '}
-            <span className="font-mono text-[13px]">/android/</span> and all seven project
-            continuity documents live under{' '}
+            <span className="font-mono text-[13px]">/android/</span> and project continuity, build,
+            download, and QA documentation lives under{' '}
             <span className="font-mono text-[13px]">/documentation/</span>.
           </p>
           <p className="text-[13px] text-[var(--ov-muted)] leading-relaxed">
-            Verification notice: This web runtime does not include JDK, Gradle, or the Android
-            SDK, so Kotlin compilation and emulator testing must be run locally in Android Studio.
+            Verification notice: Native Kotlin compilation, unit tests, Android Lint, and APK
+            packaging run automatically in GitHub Actions. Real-device and emulator acceptance
+            testing still requires an Android device or emulator.
           </p>
           <pre className="p-4 rounded-xl bg-[var(--ov-bg)] border border-[var(--ov-divider)] text-[12px] font-mono text-[var(--ov-text)] overflow-x-auto leading-relaxed">
             {ANDROID_TREE_SUMMARY}

@@ -65,9 +65,9 @@ object StructuredParsers {
         // Remove meta refresh / CSP overrides
         html = Regex("""<meta\b[^>]*http-equiv\s*=\s*["']?(?:refresh|content-security-policy)["']?[^>]*>""", RegexOption.IGNORE_CASE)
             .replace(html, "")
-        // Remove inline event handler attributes (onclick, onload, onerror, etc.)
-        html = Regex("""\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", RegexOption.IGNORE_CASE)
-            .replace(html, "")
+        // Remove inline event handler attributes including slash-separated forms (<img/onerror=...>)
+        html = Regex("""(?:\s|/)on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", RegexOption.IGNORE_CASE)
+            .replace(html, " ")
         // Remove dangerous URI schemes in href / src / xlink:href / action / poster
         html = Regex("""(\b(?:href|src|xlink:href|action|poster)\s*=\s*["']?)\s*(?:javascript|vbscript|file):[^"'\s>]*""", RegexOption.IGNORE_CASE)
             .replace(html, "$1#blocked")
@@ -75,17 +75,19 @@ object StructuredParsers {
     }
 
     /**
-     * Defense-in-depth SVG sanitizer: strips <script>, <foreignObject>, on* handlers, and external links.
+     * Defense-in-depth SVG sanitizer: strips <script>, <foreignObject>, <iframe>, <embed>, <object>,
+     * unclosed dangerous tags, on* handlers, and external links.
      */
     fun sanitizeSvgForOfflineView(rawSvg: String): String {
         var svg = rawSvg
-        for (tag in listOf("script", "foreignObject")) {
+        for (tag in listOf("script", "foreignObject", "iframe", "embed", "object")) {
             svg = Regex("""<$tag\b[^>]*>.*?</$tag>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
                 .replace(svg, "")
             svg = Regex("""<$tag\b[^>]*/>""", RegexOption.IGNORE_CASE).replace(svg, "")
+            svg = Regex("""<$tag\b[^>]*>""", RegexOption.IGNORE_CASE).replace(svg, "")
         }
-        svg = Regex("""\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", RegexOption.IGNORE_CASE)
-            .replace(svg, "")
+        svg = Regex("""(?:\s|/)on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", RegexOption.IGNORE_CASE)
+            .replace(svg, " ")
         svg = Regex("""(\b(?:href|xlink:href)\s*=\s*["']?)\s*(?:javascript|vbscript|http|https|file):[^"'\s>]*""", RegexOption.IGNORE_CASE)
             .replace(svg, "$1#")
         return svg
@@ -511,6 +513,8 @@ object StructuredParsers {
             val doc = SafeXmlParser.parse(raw.toByteArray(Charsets.UTF_8), namespaceAware = false)
             val tf = TransformerFactory.newInstance()
             runCatching { tf.setFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true) }
+            runCatching { tf.setAttribute("http://javax.xml.XMLConstants/property/accessExternalDTD", "") }
+            runCatching { tf.setAttribute("http://javax.xml.XMLConstants/property/accessExternalStylesheet", "") }
             val transformer = tf.newTransformer().apply {
                 setOutputProperty(OutputKeys.INDENT, "yes")
                 setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "no")
@@ -628,7 +632,9 @@ object StructuredParsers {
                                     "u" -> {
                                         if (param != null) {
                                             val code = if (param < 0) param + 65536 else param
-                                            out.append(escapeHtml(code.toChar().toString()))
+                                            if (code in 0..0x10FFFF) {
+                                                out.append(escapeHtml(String(Character.toChars(code))))
+                                            }
                                         }
                                         // Skip fallback character (usually '?')
                                         if (k < rawRtf.length && rawRtf[k] != '\\' && rawRtf[k] != '{' && rawRtf[k] != '}') {

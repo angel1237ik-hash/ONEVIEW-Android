@@ -165,6 +165,8 @@ class TextDocumentEngine(
             LoadResult.Failure(DocumentError.PermissionDenied(diagnostic = se.message), metadata)
         } catch (fnf: FileNotFoundException) {
             LoadResult.Failure(DocumentError.FileNotFound(diagnostic = fnf.message), metadata)
+        } catch (oom: OutOfMemoryError) {
+            LoadResult.Failure(DocumentError.FileTooLarge(diagnostic = oom.message), metadata)
         } catch (t: Throwable) {
             LoadResult.Failure(DocumentError.CorruptedDocument(diagnostic = t.message), metadata)
         }

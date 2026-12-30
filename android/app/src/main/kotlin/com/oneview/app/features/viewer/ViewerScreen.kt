@@ -133,10 +133,12 @@ fun ViewerScreen(
     var rotation by remember(uri) { mutableFloatStateOf(0f) }
     var pdfBitmap by remember(uri) { mutableStateOf<Bitmap?>(null) }
     var pdfRenderError by remember(uri) { mutableStateOf(false) }
+    var imageLoadError by remember(uri) { mutableStateOf(false) }
     var renderRetryNonce by remember(uri) { mutableIntStateOf(0) }
     var isFavorite by remember(uri) { mutableStateOf(false) }
     var immersive by remember(uri) { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    var epubOptionsOpen by remember { mutableStateOf(false) }
     var detailsOpen by remember { mutableStateOf(false) }
     var passwordInput by remember(uri) { mutableStateOf("") }
     var passwordAttempt by remember(uri) { mutableStateOf<String?>(null) }
@@ -154,8 +156,10 @@ fun ViewerScreen(
 
     LaunchedEffect(uri, passwordAttemptNonce) {
         loadState = LoadResult.Loading
-        val previous = if (rememberPosition) app.database.recentDocumentDao().getByUri(uri.toString()) else null
-        isFavorite = previous?.isFavorite ?: false
+        imageLoadError = false
+        val existing = app.database.recentDocumentDao().getByUri(uri.toString())
+        isFavorite = existing?.isFavorite ?: false
+        val previous = if (rememberPosition) existing else null
         when (val result = app.documentRouter.routeAndOpen(uri, password = passwordAttempt)) {
             is LoadResult.Success -> {
                 val routed = result.data
@@ -197,6 +201,10 @@ fun ViewerScreen(
     // Persist reading position for paged formats (PDF, EPUB chapters, PPTX/ODP slides, XLSX/ODS sheets)
     LaunchedEffect(activeSession, currentPage) {
         val session = activeSession ?: return@LaunchedEffect
+        if (session is PdfDocumentSession) {
+            offsetX = 0f
+            offsetY = 0f
+        }
         if (rememberPosition && session.pageCount > 1) {
             app.database.recentDocumentDao().updateReadingPosition(
                 uriString = uri.toString(),
@@ -401,11 +409,11 @@ fun ViewerScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
                                     IconButton(onClick = { epubTocOpen = true }) {
                                         Icon(Icons.AutoMirrored.Outlined.FormatListBulleted, contentDescription = "Table of contents")
                                     }
@@ -416,25 +424,52 @@ fun ViewerScreen(
                                 Text(
                                     text = "Ch ${currentPage + 1} / ${session.pageCount}",
                                     style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier
                                         .semantics {
                                             contentDescription = "Chapter ${currentPage + 1} of ${session.pageCount}. Tap to jump to a chapter."
                                         }
                                         .clickable(enabled = session.pageCount > 1) { pageJumpOpen = true }
-                                        .padding(horizontal = 10.dp, vertical = 12.dp)
+                                        .padding(horizontal = 8.dp, vertical = 12.dp)
                                 )
-                                Row {
-                                    IconButton(onClick = { searchOpen = !searchOpen }) {
-                                        Icon(Icons.Outlined.Search, contentDescription = "Find in chapter")
-                                    }
-                                    IconButton(onClick = { textSizeSp = (textSizeSp - 2f).coerceAtLeast(12f) }) {
-                                        Icon(Icons.Outlined.TextDecrease, contentDescription = "Smaller text")
-                                    }
-                                    IconButton(onClick = { textSizeSp = (textSizeSp + 2f).coerceAtMost(26f) }) {
-                                        Icon(Icons.Outlined.TextIncrease, contentDescription = "Larger text")
-                                    }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
                                     IconButton(enabled = currentPage < session.pageCount - 1, onClick = { currentPage++ }) {
                                         Icon(Icons.Outlined.ChevronRight, contentDescription = "Next chapter")
+                                    }
+                                    Box {
+                                        IconButton(onClick = { epubOptionsOpen = true }) {
+                                            Icon(Icons.Outlined.MoreVert, contentDescription = "Reading and search options")
+                                        }
+                                        DropdownMenu(
+                                            expanded = epubOptionsOpen,
+                                            onDismissRequest = { epubOptionsOpen = false }
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text(if (searchOpen) "Hide search" else "Find in chapter") },
+                                                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                                                onClick = {
+                                                    epubOptionsOpen = false
+                                                    searchOpen = !searchOpen
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Smaller text") },
+                                                leadingIcon = { Icon(Icons.Outlined.TextDecrease, contentDescription = null) },
+                                                enabled = textSizeSp > 12f,
+                                                onClick = {
+                                                    textSizeSp = (textSizeSp - 2f).coerceAtLeast(12f)
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Larger text") },
+                                                leadingIcon = { Icon(Icons.Outlined.TextIncrease, contentDescription = null) },
+                                                enabled = textSizeSp < 26f,
+                                                onClick = {
+                                                    textSizeSp = (textSizeSp + 2f).coerceAtMost(26f)
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -581,7 +616,9 @@ fun ViewerScreen(
                             Build.VERSION.SDK_INT >= 35 &&
                             metadata?.extension?.equals("pdf", ignoreCase = true) == true -> {
                             Column(
-                                modifier = Modifier.padding(24.dp),
+                                modifier = Modifier
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(24.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Text(err.userTitle, style = MaterialTheme.typography.headlineSmall)
@@ -928,45 +965,57 @@ fun ViewerScreen(
                         )
                     }
                     is ImageDocumentSession -> {
-                        AsyncImage(
-                            model = session.uri,
-                            contentDescription = session.metadata.displayName,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .pointerInput(Unit) {
-                                    detectTapGestures(
-                                        onDoubleTap = {
-                                            if (scale > 1.1f) {
-                                                scale = 1f; offsetX = 0f; offsetY = 0f
+                        if (imageLoadError) {
+                            OneViewErrorState(
+                                title = "Couldn't display image",
+                                message = "This image appears corrupted or uses an unsupported variant.",
+                                primaryLabel = "Open with another app",
+                                onPrimary = { onOpenWithAnotherApp(uri, mimeForExternal) },
+                                secondaryLabel = "View file details",
+                                onSecondary = { detailsOpen = true }
+                            )
+                        } else {
+                            AsyncImage(
+                                model = session.uri,
+                                contentDescription = session.metadata.displayName,
+                                contentScale = ContentScale.Fit,
+                                onError = { imageLoadError = true },
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .pointerInput(Unit) {
+                                        detectTapGestures(
+                                            onDoubleTap = {
+                                                if (scale > 1.1f) {
+                                                    scale = 1f; offsetX = 0f; offsetY = 0f
+                                                } else {
+                                                    scale = 2.25f
+                                                }
+                                            }
+                                        )
+                                    }
+                                    .pointerInput(Unit) {
+                                        detectTransformGestures { _, pan, zoom, _ ->
+                                            val newScale = (scale * zoom).coerceIn(1f, 4f)
+                                            scale = newScale
+                                            if (newScale > 1f) {
+                                                val maxPanX = (size.width * (newScale - 1f)) / 2f
+                                                val maxPanY = (size.height * (newScale - 1f)) / 2f
+                                                offsetX = (offsetX + pan.x).coerceIn(-maxPanX, maxPanX)
+                                                offsetY = (offsetY + pan.y).coerceIn(-maxPanY, maxPanY)
                                             } else {
-                                                scale = 2.25f
+                                                offsetX = 0f; offsetY = 0f
                                             }
                                         }
-                                    )
-                                }
-                                .pointerInput(Unit) {
-                                    detectTransformGestures { _, pan, zoom, _ ->
-                                        val newScale = (scale * zoom).coerceIn(1f, 4f)
-                                        scale = newScale
-                                        if (newScale > 1f) {
-                                            val maxPanX = (size.width * (newScale - 1f)) / 2f
-                                            val maxPanY = (size.height * (newScale - 1f)) / 2f
-                                            offsetX = (offsetX + pan.x).coerceIn(-maxPanX, maxPanX)
-                                            offsetY = (offsetY + pan.y).coerceIn(-maxPanY, maxPanY)
-                                        } else {
-                                            offsetX = 0f; offsetY = 0f
-                                        }
                                     }
-                                }
-                                .graphicsLayer(
-                                    scaleX = scale,
-                                    scaleY = scale,
-                                    translationX = offsetX,
-                                    translationY = offsetY,
-                                    rotationZ = rotation
-                                )
-                        )
+                                    .graphicsLayer(
+                                        scaleX = scale,
+                                        scaleY = scale,
+                                        translationX = offsetX,
+                                        translationY = offsetY,
+                                        rotationZ = rotation
+                                    )
+                            )
+                        }
                     }
                     else -> OneViewErrorState(
                         title = "Can't open this file",
@@ -1049,7 +1098,10 @@ fun ViewerScreen(
             },
             title = { Text("File details") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     Text("Name: ${metadata?.displayName ?: title}", style = MaterialTheme.typography.bodySmall)
                     metadata?.sizeBytes?.let { sz ->
                         Text(

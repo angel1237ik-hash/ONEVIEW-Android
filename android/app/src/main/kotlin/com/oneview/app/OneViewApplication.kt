@@ -25,7 +25,12 @@ class OneViewApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        com.oneview.app.core.storage.UriDocumentAccess.clearTempFiles(cacheDir)
+        Thread({
+            com.oneview.app.core.storage.UriDocumentAccess.clearTempFiles(cacheDir)
+        }, "oneview-cache-cleanup").apply {
+            isDaemon = true
+            start()
+        }
     }
 
     val documentRouter: DocumentRouter by lazy {

@@ -271,11 +271,13 @@ object SafeZipReader {
     fun listTar(
         input: InputStream,
         gzipCompressed: Boolean,
-        maxEntries: Int = DEFAULT_MAX_ENTRIES
+        maxEntries: Int = DEFAULT_MAX_ENTRIES,
+        maxTotalSkippedBytes: Long = DEFAULT_MAX_TOTAL_BYTES * 4
     ): ArchiveListing {
         val stream = if (gzipCompressed) GZIPInputStream(input) else input
         val entries = mutableListOf<ArchiveEntryInfo>()
         var totalSize = 0L
+        var totalSkipped = 0L
         var truncated = false
         val header = ByteArray(512)
 
@@ -316,12 +318,14 @@ object SafeZipReader {
                     }
                 }
 
-                // Skip payload padded to 512-byte boundary
+                // Skip payload padded to 512-byte boundary with cumulative DoS protection
                 val paddedSize = ((size + 511L) / 512L) * 512L
-                if (!skipExactBounded(s, paddedSize, DEFAULT_MAX_TOTAL_BYTES * 8)) {
+                val remainingSkipBudget = (maxTotalSkippedBytes - totalSkipped).coerceAtLeast(0L)
+                if (!skipExactBounded(s, paddedSize, remainingSkipBudget)) {
                     truncated = true
                     break
                 }
+                totalSkipped += paddedSize
             }
         }
 

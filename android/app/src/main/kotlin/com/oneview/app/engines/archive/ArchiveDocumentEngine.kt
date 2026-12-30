@@ -109,6 +109,16 @@ class ArchiveDocumentEngine(
                 },
                 metadata
             )
+        } catch (lim: ArchiveLimitException) {
+            LoadResult.Failure(
+                DocumentError.FileTooLarge(
+                    userMessage = "This archive exceeds the safe offline browsing limit.",
+                    diagnostic = lim.message
+                ),
+                metadata
+            )
+        } catch (oom: OutOfMemoryError) {
+            LoadResult.Failure(DocumentError.FileTooLarge(diagnostic = oom.message), metadata)
         } catch (se: SecurityException) {
             LoadResult.Failure(DocumentError.PermissionDenied(diagnostic = se.message), metadata)
         } catch (fnf: FileNotFoundException) {

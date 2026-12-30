@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import com.oneview.app.core.database.RecentDocumentEntity
 import com.oneview.app.core.designsystem.OneViewEmptyState
 import com.oneview.app.core.designsystem.OneViewFileRow
+import com.oneview.app.core.io.SafeZipReader
 import com.oneview.app.core.model.DocumentCategory
 
 @Composable
@@ -44,9 +45,12 @@ fun SavedScreen(
             items(docs, key = { it.uriString }) { doc ->
                 val cat = runCatching { DocumentCategory.valueOf(doc.categoryName) }
                     .getOrDefault(DocumentCategory.OTHER)
+                val extLabel = doc.extension.uppercase().ifEmpty { cat.shortLabel }
+                val sizeLabel = doc.sizeBytes?.takeIf { it >= 0L }?.let { SafeZipReader.formatBytes(it) }
+                val subtitle = if (sizeLabel != null) "$extLabel · $sizeLabel" else extLabel
                 OneViewFileRow(
                     title = doc.displayName,
-                    subtitle = doc.extension.uppercase().ifEmpty { cat.shortLabel },
+                    subtitle = subtitle,
                     category = cat,
                     onClick = { onOpenDocument(doc.uriString) },
                     isFavorite = doc.isFavorite,

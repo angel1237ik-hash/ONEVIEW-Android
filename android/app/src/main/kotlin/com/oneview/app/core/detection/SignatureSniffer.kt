@@ -122,14 +122,22 @@ object SignatureSniffer {
         val byMime = FormatRegistry.findByMime(declaredMime)
         val bySniff = sniffed?.let { FormatRegistry.findByMime(it.mimeType) }
 
+        val zipFamilyEngines = setOf(
+            com.oneview.app.core.model.EngineId.OFFICE_ENGINE,
+            com.oneview.app.core.model.EngineId.EBOOK_ENGINE,
+            com.oneview.app.core.model.EngineId.ARCHIVE_ENGINE,
+            com.oneview.app.core.model.EngineId.OFFICE_BOUNDARY
+        )
+        val zipCandidate = listOfNotNull(byExt, byMime).firstOrNull { it.engineId in zipFamilyEngines }
+
         return when {
             sniffed?.mimeType == "application/pdf" -> FormatRegistry.findById("pdf")
             sniffed?.mimeType == "image/svg+xml" -> FormatRegistry.findById("markdown_html_svg_rtf")
             sniffed?.mimeType == "text/html" -> FormatRegistry.findById("markdown_html_svg_rtf")
             sniffed?.mimeType == "application/rtf" -> FormatRegistry.findById("markdown_html_svg_rtf")
             sniffed?.mimeType?.startsWith("image/") == true -> FormatRegistry.findById("raster_image")
-            sniffed?.mimeType == "application/zip" -> byExt ?: byMime ?: FormatRegistry.findById("archive_zip")
-            sniffed?.mimeType == "application/gzip" -> byExt ?: byMime ?: FormatRegistry.findById("archive_zip")
+            sniffed?.mimeType == "application/zip" -> zipCandidate ?: FormatRegistry.findById("archive_zip")
+            sniffed?.mimeType == "application/gzip" -> zipCandidate ?: FormatRegistry.findById("archive_zip")
             sniffed?.mimeType == "application/vnd.rar" || sniffed?.mimeType == "application/x-7z-compressed" ->
                 FormatRegistry.findById("archive_proprietary")
             sniffed?.mimeType == "application/x-ole-storage" -> byExt ?: byMime ?: FormatRegistry.findById("legacy_office")

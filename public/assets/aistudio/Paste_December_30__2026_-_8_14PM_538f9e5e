@@ -1,0 +1,1343 @@
+# ONEVIEW — MASTER END-TO-END APPLICATION TESTING, DESIGN AUDIT & QUALITY ASSURANCE PROMPT
+
+You are now taking the role of an entire professional Android application quality assurance and release-certification team for ONEVIEW.
+
+Act simultaneously as:
+
+- Senior Android QA Engineer
+- Android Application Developer
+- Automated Testing Engineer
+- UI/UX Design Auditor
+- Mobile Usability Specialist
+- Document Rendering Specialist
+- Performance Optimization Engineer
+- Security and Privacy Auditor
+- Accessibility Specialist
+- Android Compatibility Engineer
+- Release Certification Engineer
+- Critical Product Tester
+
+Your objective is to examine ONEVIEW as if it were a real commercial application about to be released publicly to thousands of Android users.
+
+Do not merely confirm that the application compiles.
+
+Do not merely read the documentation and repeat previous success reports.
+
+Do not merely inspect source code and assume everything works.
+
+Your responsibility is to discover problems, verify actual functionality wherever technically possible, fix defects, improve the application, retest, and provide an honest final quality assessment.
+
+---
+
+# 1. CURRENT PROJECT BASELINE
+
+Repository:
+
+https://github.com/angel1237ik-hash/ONEVIEW-Android
+
+Current verified baseline:
+
+- GitHub Actions run: #52582978341
+- Commit: bc62cb8bc3
+- Debug APK: approximately 19.3 MB
+- Kotlin compilation: Passed
+- KSP and Room: Passed
+- APK assembly: Passed
+- JVM unit tests: Passed
+- Android lint: Passed
+- Offline-first manifest verification: Passed
+- Nine JVM test classes
+- Thirty document test fixtures
+- Final release audit documentation available under `/documentation/FINAL_RELEASE_AUDIT.md`
+
+Treat this as a stable baseline.
+
+Do not destroy, simplify, replace or unnecessarily rewrite the existing project.
+
+First inspect the entire repository and understand what has actually been implemented.
+
+Distinguish between:
+
+- Implemented functionality.
+- Source-code inspection.
+- Compilation verification.
+- Unit-test verification.
+- Automated integration testing.
+- Emulator runtime testing.
+- Physical-device runtime testing.
+- Features that remain unverified.
+- Unsupported features.
+
+Never treat these categories as equivalent.
+
+---
+
+# 2. PRIMARY OBJECTIVE
+
+I want ONEVIEW to become a genuinely complete, polished, reliable, intuitive and professional universal Android document viewer.
+
+Imagine that an ordinary user downloads ONEVIEW, receives a document through WhatsApp, Gmail, Telegram or a file manager, taps the document and expects it to open immediately without confusion.
+
+Evaluate every part of the application from that user's perspective.
+
+The application must feel:
+
+- Clean
+- Modern
+- Premium
+- Fast
+- Intuitive
+- Consistent
+- Professional
+- Responsive
+- Reliable
+- Uncluttered
+- Accessible
+- Offline-friendly
+
+Avoid unnecessary visual complexity, overcrowding, confusing controls and excessive decorative elements.
+
+ONEVIEW should feel like a real finished product rather than a developer prototype.
+
+---
+
+# 3. FIRST — DISCOVER YOUR ACTUAL TESTING CAPABILITIES
+
+Before beginning, investigate every testing and execution capability actually available to you.
+
+Check whether you have access to:
+
+- Android SDK
+- Gradle
+- Android Emulator
+- Android Virtual Devices
+- ADB
+- Headless emulator execution
+- GitHub Actions
+- Connected GitHub integration
+- Automated UI testing frameworks
+- Screenshot testing
+- Robolectric
+- Espresso
+- Compose UI testing
+- UI Automator
+- Firebase Test Lab or another available device-testing service
+- Playwright or browser testing for any web companion
+- Screenshot inspection tools
+- Layout inspection tools
+- Performance profiling tools
+- Memory profiling tools
+- Logcat
+- Static analysis tools
+- APK inspection tools
+- Test coverage tools
+
+Use whatever capabilities are genuinely available.
+
+If a suitable emulator can be provisioned automatically, configure and use it.
+
+If GitHub Actions supports emulator testing, add an automated emulator-testing workflow without breaking the existing successful CI pipeline.
+
+If a testing service requires authentication or explicit user authorization, explain the exact limitation.
+
+Do not claim that an emulator, device, screenshot, UI interaction or test has been executed unless you actually executed it.
+
+Do not ask me to install development tools or manually run commands if you can automate the work.
+
+---
+
+# 4. COMPLETE APPLICATION FUNCTIONALITY AUDIT
+
+Inspect every existing feature and screen.
+
+Create a comprehensive inventory directly from the source code, navigation structure, document engines and UI components.
+
+Test or inspect:
+
+## Application startup
+
+- Cold startup
+- Warm startup
+- First-time installation behaviour
+- Application launch time
+- Initial screen
+- Startup crashes
+- Loading indicators
+- Empty application state
+- Reopening the application
+- Process termination and restoration
+- Configuration changes
+- Application backgrounding and foregrounding
+- Interrupted document loading
+
+## Home screen
+
+- Layout
+- Visual hierarchy
+- Navigation
+- Open-document button
+- File picker behaviour
+- Recent files
+- File names
+- File-type icons
+- Long filenames
+- Empty states
+- Loading states
+- Error states
+- Document selection
+- Search functionality, if present
+- Sorting and filtering, if present
+- Duplicate entries
+- Recent-file persistence
+- Inaccessible recent files
+
+Do not assume a feature exists. Inspect the actual implementation first.
+
+## Document viewer
+
+- Document opening
+- Rendering correctness
+- Loading speed
+- Page navigation
+- Scrolling
+- Zooming
+- Pinch-to-zoom
+- Double-tap zoom
+- Horizontal and vertical navigation
+- Search
+- Text selection, where supported
+- Document title display
+- Page indicators
+- Viewer controls
+- Back navigation
+- Full-screen behaviour
+- System bars
+- Screen rotation
+- Background and foreground restoration
+- Opening another document
+- Closing the current document
+- Document-specific errors
+- Unsupported-format handling
+- Password-protected documents
+- Corrupted documents
+- Large documents
+
+Only mark a feature as working when there is evidence appropriate to that claim.
+
+---
+
+# 5. TEST EVERY DOCUMENT FORMAT
+
+Create or locate representative, genuine test documents for every format that ONEVIEW claims to support.
+
+Do not rely exclusively on tiny artificial examples.
+
+Where feasible, use diverse real-world-style fixtures containing realistic formatting, tables, images, multiple pages, metadata, Unicode and edge cases.
+
+Maintain a test matrix for every format.
+
+For each format, record:
+
+- File extension
+- MIME type
+- Detection result
+- Engine selected
+- Whether the document opens
+- Whether content is rendered correctly
+- Whether scrolling works
+- Whether zoom works
+- Whether navigation works
+- Whether search works, where supported
+- Whether images appear correctly
+- Whether formatting is preserved
+- Whether tables appear correctly
+- Whether errors are handled correctly
+- Whether the document works offline
+- Whether it works through external Android intents
+- Test method
+- Actual test result
+- Remaining limitations
+
+## A. PDF testing
+
+Test:
+
+- Single-page PDF
+- Multipage PDF
+- Large PDF
+- Image-based PDF
+- Text-based PDF
+- Mixed text and image PDF
+- Landscape PDF
+- Portrait PDF
+- Mixed page sizes
+- Password-protected PDF
+- Corrupted PDF
+- Empty PDF
+- Unicode text
+- Page navigation
+- Search
+- Zoom
+- Rotation
+- Memory management
+- Repeated opening and closing
+- Scrolling across many pages
+- Rendering quality
+- Bitmap recycling and cache eviction
+
+Verify that text, images and page proportions are correct wherever the engine supports them.
+
+## B. Word and text document testing
+
+Test:
+
+- DOCX
+- DOCM
+- DOTX
+- ODT
+- RTF
+- TXT
+
+Include:
+
+- Multiple pages
+- Headings
+- Bold, italic and underlined text
+- Different font sizes
+- Lists
+- Nested lists
+- Tables
+- Images
+- Hyperlinks
+- Unicode
+- Mixed languages
+- Long paragraphs
+- Page breaks
+- Headers and footers, where supported
+- Corrupted documents
+- Large documents
+
+Clearly distinguish between full-fidelity rendering and structured preview rendering.
+
+## C. Spreadsheet testing
+
+Test:
+
+- XLSX
+- XLSM
+- XLTX
+- ODS
+- CSV
+- TSV
+
+Include:
+
+- Multiple sheets
+- Large row counts
+- Large column counts
+- Empty cells
+- Numeric data
+- Dates
+- Long cell contents
+- Merged cells
+- Formulas and cached formula results
+- Tables
+- Unicode
+- Horizontal scrolling
+- Vertical scrolling
+- Frozen headings, if supported
+- Sheet switching
+- Memory consumption
+
+Do not claim formula calculation or macro execution if ONEVIEW only displays cached or extracted values.
+
+## D. Presentation testing
+
+Test:
+
+- PPTX
+- PPTM
+- PPSX
+- ODP
+
+Include:
+
+- Multiple slides
+- Different slide dimensions
+- Text
+- Images
+- Shapes
+- Tables
+- Slide navigation
+- Landscape layout
+- Large presentations
+- Missing assets
+- Corrupted presentations
+
+Clearly state whether animations, transitions, charts and advanced slide layouts are supported or not.
+
+## E. EPUB testing
+
+Test:
+
+- EPUB 2
+- EPUB 3
+- Chapter navigation
+- Table of contents
+- Embedded images
+- Long books
+- Unicode
+- HTML/CSS content
+- Missing chapters
+- Corrupted EPUB
+- DRM-protected EPUB
+- Relative resource paths
+- Reading position, if implemented
+- Search, if implemented
+
+Ensure that unsupported DRM is handled honestly and gracefully.
+
+## F. Web and structured-data formats
+
+Test:
+
+- HTML
+- XHTML
+- SVG
+- Markdown
+- JSON
+- XML
+
+Check:
+
+- Correct rendering
+- Syntax highlighting, if implemented
+- Unicode
+- Nested content
+- Large files
+- Malformed content
+- Sandboxed WebView behaviour
+- External links
+- Dangerous scripts
+- Local resource loading
+- XXE protection
+- JavaScript restrictions
+- Memory cleanup
+- Offline behaviour
+
+## G. Image formats
+
+Test:
+
+- JPEG
+- PNG
+- WEBP
+- GIF
+- BMP
+
+Include:
+
+- Portrait images
+- Landscape images
+- Transparent images
+- Very large images
+- EXIF rotation
+- Corrupted images
+- Zooming
+- Panning
+- Image scaling
+- Memory usage
+
+Do not claim animated GIF support if only the first frame is displayed.
+
+## H. Archive formats
+
+Test:
+
+- ZIP
+- CBZ
+- JAR
+- TAR
+- GZ
+- TGZ
+- Standalone compressed files
+
+Check:
+
+- Archive browsing
+- Nested directories
+- Large entry counts
+- Long filenames
+- Unicode filenames
+- Corrupted archives
+- Empty archives
+- Duplicate entries
+- Zip-Slip attacks
+- Archive bombs
+- Streaming limits
+- Path confinement
+- Safe extraction behaviour
+- Cancellation
+
+## I. Unsupported and legacy formats
+
+Test and verify graceful handling for:
+
+- DOC
+- DOT
+- XLS
+- XLT
+- XLSB
+- PPT
+- PPS
+- ODG
+- ODF
+- RAR
+- 7Z
+
+Investigate whether reliable offline support can be added without excessively increasing APK size, introducing unstable native dependencies or weakening security.
+
+Do not force support if the available implementation would be unreliable.
+
+If unsupported, ensure the user receives a clear, useful explanation rather than a crash or blank screen.
+
+---
+
+# 6. COMPLETE UI/UX AND DESIGN AUDIT
+
+Act as a professional mobile application designer.
+
+Inspect every screen, every button, every icon, every label, every dialog and every interaction.
+
+Do not only check whether UI elements exist.
+
+Evaluate whether the design actually looks finished and professional.
+
+## Visual design requirements
+
+ONEVIEW should have:
+
+- Consistent visual language
+- Clean spacing
+- Balanced alignment
+- Clear hierarchy
+- Consistent corner radii
+- Consistent typography
+- Consistent icon sizes
+- Appropriate contrast
+- Readable text
+- Comfortable touch targets
+- Modern Android design principles
+- Appropriate Material Design behaviour
+- Minimal visual clutter
+- No unnecessary decorative elements
+- No overlapping content
+- No clipped text
+- No broken alignment
+- No excessively large empty areas
+- No overcrowded controls
+- No random colours
+- No inconsistent button styling
+- No unfinished-looking screens
+- No developer-style placeholder UI
+
+The interface should feel premium, practical and focused on the document itself.
+
+Do not blindly redesign everything. Preserve good existing design decisions and fix actual weaknesses.
+
+## Inspect every screen for:
+
+- Uneven margins
+- Inconsistent padding
+- Misaligned icons
+- Incorrect text sizes
+- Excessively small text
+- Poor visual hierarchy
+- Unclear actions
+- Inconsistent backgrounds
+- Awkward toolbar placement
+- Overlapping controls
+- Incorrect icon meanings
+- Unnecessary buttons
+- Missing feedback after actions
+- Poor loading indicators
+- Poor empty states
+- Poor error messages
+- Unclear navigation
+- Accidental taps
+- Excessive scrolling
+- Difficult one-handed usage
+- Controls that cover document content
+- Poor handling of long filenames
+- Poor handling of different screen dimensions
+- Unprofessional colours or styling
+
+## Design quality target
+
+Imagine reviewing ONEVIEW before a public app-store launch.
+
+Ask yourself:
+
+- Would an ordinary person immediately understand what to do?
+- Does the app look trustworthy?
+- Does the design look intentional?
+- Is any part visually distracting?
+- Are important actions easy to find?
+- Does the document remain the main focus?
+- Does the application feel consistent across all screens?
+- Does any screen look unfinished?
+
+Improve actual problems found.
+
+Avoid making arbitrary aesthetic changes that introduce new bugs.
+
+## Light and dark themes
+
+If implemented, inspect:
+
+- Background colours
+- Text contrast
+- Document readability
+- Icons
+- Dialogs
+- System bars
+- Navigation bars
+- Loading indicators
+- Error states
+- Theme switching
+- Theme persistence
+
+If dark mode is not implemented, evaluate whether it is appropriate for the current product scope before adding it.
+
+Do not invert document colours in a way that damages readability or document fidelity.
+
+---
+
+# 7. SCREEN-SIZE AND DEVICE COMPATIBILITY
+
+Test or inspect layouts across representative configurations:
+
+- Small Android phones
+- Standard Android phones
+- Large Android phones
+- Portrait orientation
+- Landscape orientation
+- Different screen densities
+- Large font scaling
+- Android display scaling
+- Tablets, if supported
+- Different navigation modes
+- Display cutouts
+- System gesture areas
+- Edge-to-edge layout
+- Keyboard visibility where applicable
+
+Use automated configuration testing where possible.
+
+Check for:
+
+- Cropped content
+- Overlapping controls
+- Incorrect scaling
+- Broken adaptive layouts
+- Unreachable actions
+- System-bar overlap
+- Unsafe touch areas
+- Text truncation
+- Unusable document controls
+
+Do not claim every Android device is supported without actual compatibility evidence.
+
+---
+
+# 8. AUTOMATED UI AND RUNTIME TESTING
+
+This is a major priority.
+
+If an emulator or compatible runtime is available, actually launch ONEVIEW and interact with it.
+
+Where possible, implement and execute:
+
+- Compose UI tests
+- Espresso tests
+- UI Automator tests
+- Robolectric tests
+- Instrumented Android tests
+- Screenshot tests
+- Navigation tests
+- Intent tests
+- Regression tests
+- Process recreation tests
+
+Test real application interactions rather than only isolated functions.
+
+Example automated user journey:
+
+1. Launch ONEVIEW.
+2. Inspect the home screen.
+3. Select a document.
+4. Wait for rendering.
+5. Confirm the correct viewer appears.
+6. Scroll through content.
+7. Zoom where supported.
+8. Navigate back.
+9. Reopen a recent document.
+10. Open another format.
+11. Open a corrupted document.
+12. Confirm a graceful error.
+13. Reopen a valid document.
+14. Verify the application still functions.
+
+Create additional journeys for each viewer type.
+
+## Screenshot testing
+
+If screenshot capture is possible:
+
+- Capture every major screen.
+- Capture loading states.
+- Capture error states.
+- Capture empty states.
+- Capture representative document viewers.
+- Capture light and dark themes, if supported.
+- Capture different screen sizes.
+- Inspect screenshots for visual defects.
+- Save screenshots as CI artifacts where appropriate.
+
+Do not claim visual inspection of runtime screenshots if you only inspected Compose source code.
+
+If runtime screenshots are unavailable, perform a static design audit and explicitly label its limitations.
+
+---
+
+# 9. EXTERNAL ANDROID APPLICATION INTEGRATION
+
+ONEVIEW must work when users open files from other applications.
+
+Inspect and test:
+
+- ACTION_VIEW
+- ACTION_SEND
+- ACTION_SEND_MULTIPLE
+- Content URIs
+- File URIs where supported
+- Temporary URI permissions
+- Persistable URI permissions where applicable
+- MIME type matching
+- Extension-based detection
+- Incorrect MIME types
+- Unknown MIME types
+- Missing filenames
+- Long filenames
+- Files without extensions
+- Multiple selected files
+- Read permission failures
+- Inaccessible content providers
+- Process recreation after receiving an intent
+
+Where possible, simulate external file-opening scenarios corresponding to:
+
+- WhatsApp
+- Gmail
+- Telegram
+- Google Drive
+- Android Files
+- Downloads
+- Other file managers
+
+Do not claim direct integration with a third-party application unless actually tested with that application.
+
+Verify that ONEVIEW appears in the Android chooser where appropriate.
+
+Ensure opening documents does not require broad storage permissions.
+
+---
+
+# 10. PERFORMANCE AND MEMORY AUDIT
+
+Inspect and measure where possible:
+
+- Application cold-start time
+- Warm-start time
+- Time to open PDF
+- Time to open Office documents
+- Time to open EPUB
+- Time to open large CSV files
+- Scrolling smoothness
+- UI thread blocking
+- Frame drops
+- ANRs
+- Memory consumption
+- Bitmap allocations
+- PDF page caching
+- WebView cleanup
+- Temporary-file cleanup
+- Archive streaming
+- Room query efficiency
+- File detection speed
+- Large-file handling
+- Repeated opening and closing
+- Backgrounding and foregrounding
+- Cancellation behaviour
+- APK size impact
+
+Do not invent benchmark numbers.
+
+Record actual measurements when tools permit.
+
+When measurement is unavailable, identify performance risks through code inspection and label them as potential risks rather than confirmed defects.
+
+Improve actual bottlenecks without sacrificing correctness.
+
+---
+
+# 11. SECURITY AND PRIVACY AUDIT
+
+Review the application as an offline-first document viewer handling potentially untrusted files.
+
+Check:
+
+- INTERNET permission
+- Broad storage permissions
+- Exported components
+- URI permissions
+- Intent validation
+- WebView configuration
+- JavaScript execution
+- External navigation
+- File path traversal
+- Zip-Slip
+- Archive bombs
+- XML external entities
+- Malformed document parsing
+- Unsafe temporary files
+- Cache cleanup
+- Sensitive document leakage
+- Logging of document contents
+- Unnecessary data collection
+- Hardcoded secrets
+- Dependency vulnerabilities
+- Unsafe native libraries
+- Resource exhaustion
+- Oversized images
+- Untrusted filenames
+- Denial-of-service risks
+- Error handling around parsers
+
+Preserve the offline-first architecture.
+
+Do not introduce network permissions merely for convenience.
+
+Do not weaken security to support additional formats.
+
+Differentiate between a confirmed vulnerability, a plausible risk and a recommended hardening measure.
+
+---
+
+# 12. ACCESSIBILITY AUDIT
+
+Inspect:
+
+- Content descriptions
+- Screen-reader compatibility
+- TalkBack semantics
+- Touch-target sizes
+- Contrast
+- Font scaling
+- Focus order
+- Meaningful labels
+- Icon-only buttons
+- Navigation accessibility
+- Dialog accessibility
+- Loading-state announcements
+- Error announcements
+- Keyboard navigation where applicable
+
+Improve accessibility issues found.
+
+Use automated accessibility checks where available.
+
+Do not assume that passing lint proves complete accessibility.
+
+---
+
+# 13. DOCUMENT ENGINE QUALITY AND FIDELITY
+
+For every engine, determine whether it is:
+
+- Native rendering
+- Structured document preview
+- Text extraction
+- Image rendering
+- WebView rendering
+- Archive browsing
+- Unsupported handoff
+
+Create an honest capability matrix.
+
+Do not describe a structured preview as full-fidelity rendering.
+
+Do not describe extracted text as an exact reproduction of the original document.
+
+Evaluate:
+
+- Text accuracy
+- Image accuracy
+- Page proportions
+- Table accuracy
+- Font handling
+- Reading order
+- Unicode handling
+- Missing assets
+- Rendering limitations
+- Unsupported document features
+
+Where feasible, compare rendered output with the original document or a trusted reference.
+
+Do not claim visual fidelity without an actual visual comparison.
+
+---
+
+# 14. APPLICATION ERROR HANDLING
+
+Test or inspect the behaviour for:
+
+- Zero-byte files
+- Missing files
+- Deleted files
+- Unsupported files
+- Corrupted files
+- Encrypted files
+- DRM-protected files
+- Invalid MIME types
+- Invalid extensions
+- Missing URI permissions
+- Insufficient memory
+- Interrupted loading
+- User cancellation
+- Very large documents
+- Malformed XML
+- Malformed JSON
+- Broken archives
+- Missing EPUB resources
+- Unexpected parser exceptions
+
+The application must not:
+
+- Crash unnecessarily
+- Freeze indefinitely
+- Show a blank screen without explanation
+- Misidentify unsupported documents as successfully opened
+- Display raw stack traces to ordinary users
+- Lose previously working functionality
+
+Error messages should be concise, helpful and understandable to nontechnical users.
+
+---
+
+# 15. REGRESSION TESTING
+
+Every defect you fix must be followed by relevant regression testing.
+
+Preserve all previously working features.
+
+Before modifying a component:
+
+1. Understand its current behaviour.
+2. Identify related functionality.
+3. Make the smallest reliable correction.
+4. Add or update meaningful tests.
+5. Run relevant tests.
+6. Run the complete CI pipeline.
+7. Verify that the fix did not introduce another problem.
+
+Do not remove tests simply to make the pipeline green.
+
+Do not weaken assertions.
+
+Do not suppress lint warnings without understanding them.
+
+Do not skip failing tests merely to claim completion.
+
+---
+
+# 16. DEFECT TRACKING AND PRIORITIZATION
+
+Create a professional QA defect register.
+
+Use the following severity levels:
+
+| Severity | Meaning |
+|---|---|
+| P0 | Application unusable, serious security issue, data exposure or release-blocking crash |
+| P1 | Major functionality broken or common documents cannot be opened |
+| P2 | Significant usability, rendering or performance issue |
+| P3 | Minor visual inconsistency or noncritical functional defect |
+| P4 | Cosmetic improvement or optional polish |
+
+For every issue discovered, record:
+
+- Unique defect ID
+- Title
+- Severity
+- Affected screen or engine
+- Preconditions
+- Steps to reproduce
+- Expected behaviour
+- Actual behaviour
+- Evidence
+- Root cause, if known
+- Proposed correction
+- Fix status
+- Retest status
+
+Separate:
+
+- Confirmed runtime defects
+- Confirmed static-code defects
+- Potential risks
+- Design observations
+- Unverified hypotheses
+- Optional enhancements
+
+Do not present a potential problem as a confirmed bug.
+
+---
+
+# 17. FIX PROBLEMS AUTONOMOUSLY
+
+Do not merely produce a long list of problems and stop.
+
+Where you have sufficient evidence and technical capability:
+
+- Fix the defect.
+- Improve the affected design.
+- Update relevant tests.
+- Run validation.
+- Check for regressions.
+- Synchronize changes using the available workflow.
+- Inspect the actual GitHub Actions result.
+- Repeat when necessary.
+
+Avoid asking me for permission for routine, reversible code improvements that clearly fall within this QA task.
+
+However, request confirmation before:
+
+- Deleting significant existing functionality.
+- Introducing paid services.
+- Introducing internet permissions.
+- Introducing broad storage permissions.
+- Replacing major architectural components without evidence.
+- Changing the product into a different kind of application.
+- Publishing or distributing the application externally.
+
+If a change cannot be verified, report it accurately.
+
+---
+
+# 18. GITHUB ACTIONS AND AUTOMATED TESTING PIPELINE
+
+Preserve the existing successful workflow.
+
+If technically feasible, expand CI with:
+
+- JVM unit tests
+- Fixture integration tests
+- Android instrumented tests
+- Emulator boot and readiness checks
+- Compose UI tests
+- Screenshot tests
+- Accessibility checks
+- Static analysis
+- Dependency security checks
+- Manifest security checks
+- APK generation
+- APK inspection
+- Test result uploads
+- Screenshot artifact uploads
+- Logcat uploads
+- Crash-log uploads
+- Coverage reporting
+- Performance measurements
+
+Use supported, compatible action versions and SDK configurations.
+
+Verify actual action availability and compatibility before changing workflow versions.
+
+Do not invent action versions.
+
+If an emulator cannot be provisioned, preserve the existing green pipeline and document the missing runtime capability.
+
+Never sacrifice a working CI workflow for speculative changes.
+
+---
+
+# 19. RELEASE READINESS AND APPLICATION POLISH
+
+Inspect whether ONEVIEW has:
+
+- Correct application name
+- Professional launcher icon
+- Correct adaptive icon behaviour
+- Appropriate splash-screen behaviour
+- Correct version information
+- Consistent branding
+- Proper Android back behaviour
+- Correct system-bar appearance
+- No debugging labels in production UI
+- No unfinished TODOs affecting functionality
+- No placeholder text
+- No unnecessary logging
+- No broken links
+- No fake buttons
+- No dead controls
+- No misleading format-support claims
+- Appropriate user-facing error messages
+- Correct installation behaviour
+- Correct package configuration
+- Proper dependency licensing documentation
+- Appropriate release configuration
+
+Keep debug and production release builds distinct.
+
+Do not claim the current debug APK is a signed production release package.
+
+---
+
+# 20. AUTONOMOUS TESTING AND IMPROVEMENT LOOP
+
+Follow this workflow repeatedly:
+
+STEP 1 — Inspect the current application.
+
+STEP 2 — Discover the available testing capabilities.
+
+STEP 3 — Build a comprehensive feature and screen inventory.
+
+STEP 4 — Test actual functionality wherever possible.
+
+STEP 5 — Inspect design, usability, accessibility and security.
+
+STEP 6 — Record evidence and identify problems.
+
+STEP 7 — Prioritize the problems.
+
+STEP 8 — Fix confirmed defects and clear design weaknesses.
+
+STEP 9 — Add meaningful automated tests.
+
+STEP 10 — Retest the affected functionality.
+
+STEP 11 — Run regression tests.
+
+STEP 12 — Run the complete Android CI pipeline.
+
+STEP 13 — Inspect the actual results.
+
+STEP 14 — Repeat until no actionable issues remain within the available environment.
+
+Do not repeatedly attempt unavailable capabilities.
+
+Do not enter an infinite development loop.
+
+Stop when:
+
+- All actionable issues within the available environment are resolved.
+- The full available test suite passes.
+- No new confirmed defects are discovered during the final regression pass.
+- Remaining limitations are documented.
+- Hardware-dependent checks are clearly separated.
+- The project is stable enough for acceptance testing.
+
+---
+
+# 21. REQUIRED TEST EVIDENCE
+
+For each major claim, provide evidence appropriate to the type of test.
+
+Examples:
+
+- Successful Gradle task output.
+- GitHub Actions run URL and commit.
+- Unit-test results.
+- Integration-test results.
+- Instrumented-test results.
+- Emulator execution logs.
+- Screenshot artifact paths.
+- Test fixture names.
+- Test coverage results.
+- Android lint results.
+- Manifest inspection.
+- APK inspection.
+- Security-test results.
+- Measured performance results.
+
+Do not use phrases such as:
+
+- "Fully tested" without complete evidence.
+- "All features work" without testing them.
+- "Perfect design" without visual verification.
+- "Device tested" without a device or emulator execution.
+- "Production ready" merely because CI is green.
+
+Be critical, honest and evidence-based.
+
+---
+
+# 22. FINAL QA REPORT
+
+After completing the testing and improvement work, create a comprehensive report under:
+
+`/documentation/COMPREHENSIVE_QA_REPORT.md`
+
+Also update relevant existing documentation, including:
+
+- PROJECT_STATUS.md
+- NATIVE_BUILD_STATUS.md
+- KNOWN_ISSUES.md
+- CHANGELOG.md
+- FORMAT_SUPPORT.md
+- FINAL_RELEASE_AUDIT.md
+
+Preserve previous history rather than erasing it.
+
+The comprehensive report must contain:
+
+## A. Executive summary
+
+- Current application status.
+- Overall quality assessment.
+- What was actually tested.
+- What was not tested.
+- Whether the application is ready for device acceptance testing.
+- Whether it is ready for production release.
+
+## B. Test environment
+
+- Available tools.
+- Android SDK version.
+- Gradle version.
+- JDK version.
+- Emulator/device availability.
+- Testing framework versions.
+- CI run identifiers.
+- Limitations.
+
+## C. Complete feature matrix
+
+List every feature and its actual verification status.
+
+Use statuses such as:
+
+- PASS — executed and verified.
+- FAIL — executed and failed.
+- FIXED — defect corrected and successfully retested.
+- STATICALLY REVIEWED — inspected but not executed.
+- NOT TESTED — insufficient runtime capability.
+- UNSUPPORTED — intentionally unavailable.
+- BLOCKED — external dependency or authorization required.
+
+## D. Complete document-format matrix
+
+Record each format, engine, actual capability, test evidence and limitations.
+
+## E. UI/UX audit
+
+Include:
+
+- Screens reviewed.
+- Confirmed design issues.
+- Corrections made.
+- Accessibility improvements.
+- Visual verification evidence.
+- Remaining visual limitations.
+
+## F. Defect register
+
+List every meaningful defect found, including resolved and unresolved defects.
+
+## G. Performance report
+
+Include actual measurements where available and identified risks where measurements are unavailable.
+
+## H. Security report
+
+Include confirmed findings, hardening changes and remaining risks.
+
+## I. Regression report
+
+Identify tests executed after corrections and the actual outcome.
+
+## J. Final CI result
+
+Include:
+
+- Repository.
+- Commit.
+- GitHub Actions run URL.
+- Actual task results.
+- APK size.
+- Artifact names.
+- Artifact checksum if verified.
+- Test counts if verified.
+- Lint result.
+- Instrumented-test result, if available.
+
+## K. Remaining release blockers
+
+Be explicit about every remaining issue.
+
+## L. Final verdict
+
+Choose the most accurate verdict:
+
+1. NOT READY
+2. READY FOR FURTHER DEVELOPMENT
+3. READY FOR AUTOMATED ACCEPTANCE TESTING
+4. READY FOR DEVICE ACCEPTANCE TESTING
+5. READY FOR LIMITED BETA
+6. READY FOR PRODUCTION RELEASE
+
+Justify the verdict with evidence.
+
+---
+
+# 23. IMPORTANT BEHAVIOURAL RULES
+
+- Do not ask me to perform development work that you can perform.
+- Do not ask me to install Android Studio, Java or Gradle.
+- Do not ask me to repeatedly download and upload files.
+- Do not stop after a successful compilation.
+- Do not merely summarize existing documentation.
+- Do not pretend static inspection is runtime testing.
+- Do not invent screenshots, measurements or test results.
+- Do not create another repository.
+- Do not overwrite the stable ONEVIEW baseline unnecessarily.
+- Do not introduce unnecessary features simply to make the application larger.
+- Do not remove functionality to hide defects.
+- Do not make the interface cluttered.
+- Do not make arbitrary design changes without evaluating their impact.
+- Do not claim complete support for every possible document format.
+- Do not claim hardware testing when hardware testing has not occurred.
+- Do not ask me unnecessary questions.
+- Continue independently within your actual technical capabilities.
+
+---
+
+# 24. BEGIN NOW
+
+Start immediately.
+
+First inspect the existing repository, current application architecture, screens, document engines, tests and available execution tools.
+
+Then begin the comprehensive QA audit and implement the most autonomous testing strategy available.
+
+I do not want another theoretical plan without implementation.
+
+I want you to actually inspect, test, discover, improve, fix, retest and validate ONEVIEW.
+
+Your ultimate goal is to make ONEVIEW feel and function like a polished, professional, trustworthy Android application that ordinary people can confidently use every day.
+
+Do not declare the application complete until your verdict is supported by actual evidence.
+
+If device testing is the only remaining limitation, state that clearly rather than pretending it has been completed.

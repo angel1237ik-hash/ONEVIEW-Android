@@ -38,8 +38,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.oneview.app.core.database.RecentDocumentEntity
 import com.oneview.app.core.designsystem.OneViewEmptyState
+import com.oneview.app.core.designsystem.OneViewFileGridCard
 import com.oneview.app.core.designsystem.OneViewFileRow
 import com.oneview.app.core.designsystem.OneViewSearchBar
+import com.oneview.app.core.io.SafeZipReader
 import com.oneview.app.core.model.DocumentCategory
 import com.oneview.app.core.model.SortField
 
@@ -52,6 +54,7 @@ private val FILE_FILTERS: List<Pair<String, DocumentCategory?>> = listOf(
     "Books" to DocumentCategory.EBOOK,
     "Images" to DocumentCategory.IMAGE,
     "Text" to DocumentCategory.TEXT,
+    "Web" to DocumentCategory.WEB,
     "Archives" to DocumentCategory.ARCHIVE,
     "More" to DocumentCategory.OTHER
 )
@@ -163,7 +166,7 @@ fun FilesScreen(
 
             isGrid -> {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 180.dp),
+                    columns = GridCells.Adaptive(minSize = 156.dp),
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -172,9 +175,12 @@ fun FilesScreen(
                     items(filtered, key = { it.uriString }) { doc ->
                         val cat = runCatching { DocumentCategory.valueOf(doc.categoryName) }
                             .getOrDefault(DocumentCategory.OTHER)
-                        OneViewFileRow(
+                        val extLabel = doc.extension.uppercase().ifEmpty { cat.shortLabel }
+                        val sizeLabel = doc.sizeBytes?.takeIf { it >= 0L }?.let { SafeZipReader.formatBytes(it) }
+                        val subtitle = if (sizeLabel != null) "$extLabel · $sizeLabel" else extLabel
+                        OneViewFileGridCard(
                             title = doc.displayName,
-                            subtitle = doc.extension.uppercase().ifEmpty { cat.shortLabel },
+                            subtitle = subtitle,
                             category = cat,
                             onClick = { onOpenDocument(doc.uriString) },
                             isFavorite = doc.isFavorite,
@@ -194,9 +200,12 @@ fun FilesScreen(
                     items(filtered, key = { it.uriString }) { doc ->
                         val cat = runCatching { DocumentCategory.valueOf(doc.categoryName) }
                             .getOrDefault(DocumentCategory.OTHER)
+                        val extLabel = doc.extension.uppercase().ifEmpty { cat.shortLabel }
+                        val sizeLabel = doc.sizeBytes?.takeIf { it >= 0L }?.let { SafeZipReader.formatBytes(it) }
+                        val subtitle = if (sizeLabel != null) "$extLabel · $sizeLabel" else extLabel
                         OneViewFileRow(
                             title = doc.displayName,
-                            subtitle = doc.extension.uppercase().ifEmpty { cat.shortLabel },
+                            subtitle = subtitle,
                             category = cat,
                             onClick = { onOpenDocument(doc.uriString) },
                             isFavorite = doc.isFavorite,

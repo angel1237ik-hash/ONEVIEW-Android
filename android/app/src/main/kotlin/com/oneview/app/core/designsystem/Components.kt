@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.MoreVert
@@ -83,6 +84,15 @@ fun OneViewSearchBar(
         placeholder = { Text(placeholder, color = extra.secondaryText) },
         leadingIcon = {
             Icon(Icons.Outlined.Search, contentDescription = null, tint = extra.secondaryText)
+        },
+        trailingIcon = if (query.isNotEmpty()) {
+            {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(Icons.Outlined.Close, contentDescription = "Clear search", tint = extra.secondaryText)
+                }
+            }
+        } else {
+            null
         },
         shape = RoundedCornerShape(16.dp),
         colors = OutlinedTextFieldDefaults.colors(
@@ -207,7 +217,7 @@ fun OneViewFileRow(
                 }) {
                     Icon(
                         imageVector = Icons.Outlined.MoreVert,
-                        contentDescription = "Document actions",
+                        contentDescription = "Actions for $title",
                         tint = extra.secondaryText
                     )
                 }
@@ -247,6 +257,112 @@ fun OneViewFileRow(
 }
 
 @Composable
+fun OneViewFileGridCard(
+    title: String,
+    subtitle: String,
+    category: DocumentCategory,
+    onClick: () -> Unit,
+    isFavorite: Boolean = false,
+    onToggleFavorite: (() -> Unit)? = null,
+    onRemoveClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val extra = LocalOneViewColors.current
+    val tint = category.accentColor()
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, extra.divider),
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(tint.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Description,
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Box {
+                    IconButton(onClick = { menuExpanded = true }) {
+                        Icon(
+                            imageVector = Icons.Outlined.MoreVert,
+                            contentDescription = "Actions for $title",
+                            tint = extra.secondaryText
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Open") },
+                            onClick = {
+                                menuExpanded = false
+                                onClick()
+                            }
+                        )
+                        if (onToggleFavorite != null) {
+                            DropdownMenuItem(
+                                text = { Text(if (isFavorite) "Remove from Saved" else "Save document") },
+                                onClick = {
+                                    menuExpanded = false
+                                    onToggleFavorite()
+                                }
+                            )
+                        }
+                        if (onRemoveClick != null) {
+                            DropdownMenuItem(
+                                text = { Text("Remove from history") },
+                                onClick = {
+                                    menuExpanded = false
+                                    onRemoveClick()
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = extra.secondaryText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
 fun OneViewSectionHeader(
     title: String,
     actionLabel: String? = null,
@@ -259,15 +375,20 @@ fun OneViewSectionHeader(
     ) {
         Text(text = title, style = MaterialTheme.typography.titleMedium)
         if (actionLabel != null && onActionClick != null) {
-            Text(
-                text = actionLabel,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
+            Box(
                 modifier = Modifier
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .clickable(onClick = onActionClick)
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-            )
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = actionLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
         }
     }
 }

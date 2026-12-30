@@ -59,9 +59,9 @@ object OfficeParsers {
 
     fun parseDocx(input: InputStream): ParsedOfficeDocument.RichHtml {
         val entries = readOfficeZip(input)
-        val docBytes = entries["word/document.xml"]
+        val docBytes = findIgnoreCase(entries, "word/document.xml")
             ?: throw IllegalArgumentException("Invalid DOCX: missing word/document.xml")
-        val rels = parseRelationships(entries["word/_rels/document.xml.rels"], "word/document.xml")
+        val rels = parseRelationships(findIgnoreCase(entries, "word/_rels/document.xml.rels"), "word/document.xml")
         val doc = SafeXmlParser.parse(docBytes)
         val body = doc.documentElement.firstChildLocal("body")
             ?: throw IllegalArgumentException("Invalid DOCX: missing w:body")
@@ -200,13 +200,13 @@ object OfficeParsers {
 
     fun parseXlsx(input: InputStream): ParsedOfficeDocument.Workbook {
         val entries = readOfficeZip(input)
-        val wbBytes = entries["xl/workbook.xml"]
+        val wbBytes = findIgnoreCase(entries, "xl/workbook.xml")
             ?: throw IllegalArgumentException("Invalid XLSX: missing xl/workbook.xml")
-        val wbRels = parseRelationships(entries["xl/_rels/workbook.xml.rels"], "xl/workbook.xml")
+        val wbRels = parseRelationships(findIgnoreCase(entries, "xl/_rels/workbook.xml.rels"), "xl/workbook.xml")
 
         // Load shared strings if present
         val sharedStrings = mutableListOf<String>()
-        entries["xl/sharedStrings.xml"]?.let { ssBytes ->
+        findIgnoreCase(entries, "xl/sharedStrings.xml")?.let { ssBytes ->
             val ssDoc = SafeXmlParser.parse(ssBytes)
             for (si in ssDoc.documentElement.childElements("si")) {
                 val text = si.descendantsByLocalName("t").joinToString("") { it.textContent.orEmpty() }
@@ -306,8 +306,8 @@ object OfficeParsers {
 
     fun parsePptx(input: InputStream): ParsedOfficeDocument.Deck {
         val entries = readOfficeZip(input)
-        val presBytes = entries["ppt/presentation.xml"]
-        val presRels = parseRelationships(entries["ppt/_rels/presentation.xml.rels"], "ppt/presentation.xml")
+        val presBytes = findIgnoreCase(entries, "ppt/presentation.xml")
+        val presRels = parseRelationships(findIgnoreCase(entries, "ppt/_rels/presentation.xml.rels"), "ppt/presentation.xml")
 
         val slidePaths = mutableListOf<String>()
         if (presBytes != null) {
@@ -431,7 +431,7 @@ object OfficeParsers {
 
     fun parseOdt(input: InputStream): ParsedOfficeDocument.RichHtml {
         val entries = readOfficeZip(input)
-        val contentBytes = entries["content.xml"]
+        val contentBytes = findIgnoreCase(entries, "content.xml")
             ?: throw IllegalArgumentException("Invalid ODT: missing content.xml")
         val doc = SafeXmlParser.parse(contentBytes)
         val body = doc.documentElement.firstChildLocal("body")?.firstChildLocal("text")
@@ -521,7 +521,7 @@ object OfficeParsers {
 
     fun parseOds(input: InputStream): ParsedOfficeDocument.Workbook {
         val entries = readOfficeZip(input)
-        val contentBytes = entries["content.xml"]
+        val contentBytes = findIgnoreCase(entries, "content.xml")
             ?: throw IllegalArgumentException("Invalid ODS: missing content.xml")
         val doc = SafeXmlParser.parse(contentBytes)
         val spreadsheetEl = doc.documentElement.firstChildLocal("body")?.firstChildLocal("spreadsheet")
@@ -577,7 +577,7 @@ object OfficeParsers {
 
     fun parseOdp(input: InputStream): ParsedOfficeDocument.Deck {
         val entries = readOfficeZip(input)
-        val contentBytes = entries["content.xml"]
+        val contentBytes = findIgnoreCase(entries, "content.xml")
             ?: throw IllegalArgumentException("Invalid ODP: missing content.xml")
         val doc = SafeXmlParser.parse(contentBytes)
         val presEl = doc.documentElement.firstChildLocal("body")?.firstChildLocal("presentation")

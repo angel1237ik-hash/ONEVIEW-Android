@@ -70,9 +70,15 @@ class OfficeDocumentEngine(
                     "ods" -> OfficeParsers.parseOds(buffered)
                     "odp" -> OfficeParsers.parseOdp(buffered)
                     else -> when (metadata.detectedMimeType) {
-                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> OfficeParsers.parseDocx(buffered)
-                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" -> OfficeParsers.parseXlsx(buffered)
-                        "application/vnd.openxmlformats-officedocument.presentationml.presentation" -> OfficeParsers.parsePptx(buffered)
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                        "application/vnd.ms-word.document.macroenabled.12",
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.template" -> OfficeParsers.parseDocx(buffered)
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        "application/vnd.ms-excel.sheet.macroenabled.12",
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.template" -> OfficeParsers.parseXlsx(buffered)
+                        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                        "application/vnd.ms-powerpoint.presentation.macroenabled.12",
+                        "application/vnd.openxmlformats-officedocument.presentationml.slideshow" -> OfficeParsers.parsePptx(buffered)
                         "application/vnd.oasis.opendocument.text" -> OfficeParsers.parseOdt(buffered)
                         "application/vnd.oasis.opendocument.spreadsheet" -> OfficeParsers.parseOds(buffered)
                         "application/vnd.oasis.opendocument.presentation" -> OfficeParsers.parseOdp(buffered)
@@ -97,6 +103,8 @@ class OfficeDocumentEngine(
             LoadResult.Failure(DocumentError.PermissionDenied(diagnostic = se.message), metadata)
         } catch (fnf: FileNotFoundException) {
             LoadResult.Failure(DocumentError.FileNotFound(diagnostic = fnf.message), metadata)
+        } catch (oom: OutOfMemoryError) {
+            LoadResult.Failure(DocumentError.FileTooLarge(diagnostic = oom.message), metadata)
         } catch (t: Throwable) {
             LoadResult.Failure(
                 DocumentError.CorruptedDocument(

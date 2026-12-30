@@ -54,7 +54,7 @@ class RichWebDocumentEngine(
             val ext = metadata.extension.lowercase()
             val kind = when {
                 ext == "svg" || metadata.detectedMimeType == "image/svg+xml" -> RichWebKind.SVG
-                ext == "md" || ext == "markdown" || metadata.detectedMimeType == "text/markdown" -> RichWebKind.MARKDOWN
+                ext == "md" || ext == "markdown" || metadata.detectedMimeType in setOf("text/markdown", "text/x-markdown") -> RichWebKind.MARKDOWN
                 ext == "rtf" || metadata.detectedMimeType in setOf("application/rtf", "text/rtf") -> RichWebKind.RTF
                 else -> RichWebKind.HTML
             }
@@ -79,6 +79,8 @@ class RichWebDocumentEngine(
             LoadResult.Failure(DocumentError.PermissionDenied(diagnostic = se.message), metadata)
         } catch (fnf: FileNotFoundException) {
             LoadResult.Failure(DocumentError.FileNotFound(diagnostic = fnf.message), metadata)
+        } catch (oom: OutOfMemoryError) {
+            LoadResult.Failure(DocumentError.FileTooLarge(diagnostic = oom.message), metadata)
         } catch (t: Throwable) {
             LoadResult.Failure(DocumentError.CorruptedDocument(diagnostic = t.message), metadata)
         }

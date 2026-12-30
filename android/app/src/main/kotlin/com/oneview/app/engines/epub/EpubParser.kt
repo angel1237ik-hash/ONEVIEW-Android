@@ -155,8 +155,7 @@ object EpubParser {
                 extractSanitizedChapterBody(
                     rawXhtml = chapterBytes.toString(Charsets.UTF_8),
                     chapterPath = item.path,
-                    entries = entries,
-                    manifestByPath = manifest.values.associateBy { it.path.lowercase() }
+                    entries = entries
                 )
             } else {
                 "<p>(Chapter file missing inside EPUB container)</p>"
@@ -240,15 +239,21 @@ object EpubParser {
     private fun extractTitleFromXhtml(raw: String): String? {
         val h1 = Regex("""<h[1-2]\b[^>]*>(.*?)</h[1-2]>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
             .find(raw)?.groupValues?.get(1)
-        val cleaned = h1?.replace(Regex("<[^>]+>"), "")?.trim()
+        val cleaned = h1?.replace(Regex("<[^>]+>"), "")
+            ?.replace("&amp;", "&")
+            ?.replace("&lt;", "<")
+            ?.replace("&gt;", ">")
+            ?.replace("&quot;", "\"")
+            ?.replace("&#39;", "'")
+            ?.replace("&nbsp;", " ")
+            ?.trim()
         return cleaned?.takeIf { it.isNotEmpty() && it.length <= 120 }
     }
 
     private fun extractSanitizedChapterBody(
         rawXhtml: String,
         chapterPath: String,
-        entries: Map<String, ByteArray>,
-        manifestByPath: Map<String, Any>
+        entries: Map<String, ByteArray>
     ): String {
         val bodyMatch = Regex("""<body\b[^>]*>(.*?)</body>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
             .find(rawXhtml)

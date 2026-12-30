@@ -54,6 +54,7 @@ import com.oneview.app.features.home.HomeScreen
 import com.oneview.app.features.saved.SavedScreen
 import com.oneview.app.features.settings.SettingsScreen
 import com.oneview.app.features.viewer.ViewerScreen
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 enum class PrimaryDestination(val label: String, val icon: ImageVector) {
@@ -238,7 +239,9 @@ fun OneViewNavHost(
                     scope.launch { app.preferencesStore.setRememberReadingPosition(enabled) }
                 },
                 onClearRecent = { scope.launch { app.database.recentDocumentDao().clearAll() } },
-                onClearTempFiles = { UriDocumentAccess.clearTempFiles(context.cacheDir) }
+                onClearTempFiles = {
+                    scope.launch(Dispatchers.IO) { UriDocumentAccess.clearTempFiles(context.cacheDir) }
+                }
             )
         }
     }

@@ -5,7 +5,6 @@ import org.w3c.dom.Element
 import org.w3c.dom.Node
 import org.xml.sax.EntityResolver
 import org.xml.sax.InputSource
-import java.io.ByteArrayInputStream
 import java.io.StringReader
 import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
@@ -18,10 +17,28 @@ import javax.xml.parsers.DocumentBuilderFactory
 object SafeXmlParser {
 
     private val ENTITY_DECL_REGEX = Regex("""<!ENTITY\b""", RegexOption.IGNORE_CASE)
-    private val DOCTYPE_DECL_REGEX = Regex("""<!DOCTYPE\b[^>]*>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+    private val DOCTYPE_DECL_REGEX = Regex(
+        """<!DOCTYPE\b(?:\[[^\]]*\]|[^>])*>""",
+        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+    )
+
+    private fun decodeXmlBytes(bytes: ByteArray): String {
+        if (bytes.size >= 3 &&
+            bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte()
+        ) {
+            return String(bytes, 3, bytes.size - 3, Charsets.UTF_8)
+        }
+        if (bytes.size >= 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()) {
+            return String(bytes, 2, bytes.size - 2, Charsets.UTF_16LE)
+        }
+        if (bytes.size >= 2 && bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte()) {
+            return String(bytes, 2, bytes.size - 2, Charsets.UTF_16BE)
+        }
+        return bytes.toString(Charsets.UTF_8)
+    }
 
     fun parse(bytes: ByteArray, namespaceAware: Boolean = true): Document {
-        val text = stripBom(bytes.toString(Charsets.UTF_8))
+        val text = stripBom(decodeXmlBytes(bytes))
         if (ENTITY_DECL_REGEX.containsMatchIn(text)) {
             throw SecurityException("XML rejected: custom ENTITY declarations are disallowed for offline safety.")
         }
@@ -42,7 +59,7 @@ object SafeXmlParser {
         }
         val builder = factory.newDocumentBuilder()
         builder.setEntityResolver(EntityResolver { _, _ -> InputSource(StringReader("")) })
-        return builder.parse(ByteArrayInputStream(cleaned.toByteArray(Charsets.UTF_8)))
+        return builder.parse(InputSource(StringReader(cleaned)))
     }
 
     private fun stripBom(s: String): String = if (s.startsWith('\uFEFF')) s.substring(1) else s

@@ -22,6 +22,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileNotFoundException
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
  * Real offline PDF engine backed by Android's framework PdfRenderer (API 21+).
@@ -119,6 +121,11 @@ class PdfDocumentEngine(
                 },
                 metadata
             )
+        } catch (oom: OutOfMemoryError) {
+            runCatching { renderer?.close() }
+            runCatching { pfd?.close() }
+            runCatching { tempFile?.delete() }
+            LoadResult.Failure(DocumentError.FileTooLarge(diagnostic = oom.message), metadata)
         } catch (t: Throwable) {
             runCatching { renderer?.close() }
             runCatching { pfd?.close() }
@@ -136,6 +143,7 @@ class PdfDocumentSession(
 ) : DocumentSession {
 
     private val mutex = Mutex()
+    private val nativeLock = ReentrantLock()
     private val pageCache = object : LruCache<String, Bitmap>(3) {}
     @Volatile private var closed = false
 
@@ -146,38 +154,59 @@ class PdfDocumentSession(
 
     suspend fun renderPage(pageIndex: Int, targetWidthPx: Int): Result<Bitmap> = withContext(Dispatchers.IO) {
         mutex.withLock {
-            runCatching {
-                check(!closed) { "PDF session closed" }
-                val safeIndex = pageIndex.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
-                val clampedWidth = targetWidthPx.coerceIn(320, 1800)
-                val cacheKey = "$safeIndex@$clampedWidth"
-                pageCache.get(cacheKey)?.takeIf { !it.isRecycled }?.let { return@runCatching it }
+            nativeLock.withLock {
+                runCatching {
+                    check(!closed) { "PDF session closed" }
+                    val safeIndex = pageIndex.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
+                    val clampedWidth = targetWidthPx.coerceIn(320, 1800)
+                    val cacheKey = "$safeIndex@$clampedWidth"
+                    pageCache.get(cacheKey)?.takeIf { !it.isRecycled }?.let { return@runCatching it }
 
-                renderer.openPage(safeIndex).use { page ->
-                    val aspect = (page.height.toFloat() / page.width.toFloat().coerceAtLeast(1f))
-                        .coerceIn(0.1f, 10f)
-                    var width = clampedWidth
-                    var height = (width * aspect).toInt().coerceAtLeast(1)
-                    if (height > 2800) {
-                        height = 2800
-                        width = (height / aspect).toInt().coerceAtLeast(1)
+                    renderer.openPage(safeIndex).use { page ->
+                        val aspect = (page.height.toFloat() / page.width.toFloat().coerceAtLeast(1f))
+                            .coerceIn(0.1f, 10f)
+                        var width = clampedWidth
+                        var height = (width * aspect).toInt().coerceAtLeast(1)
+                        if (height > 2800) {
+                            height = 2800
+                            width = (height / aspect).toInt().coerceAtLeast(1)
+                        }
+                        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                        // Always keep original document appearance on white background
+                        bitmap.eraseColor(Color.WHITE)
+                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        pageCache.put(cacheKey, bitmap)
+                        bitmap
                     }
-                    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                    // Always keep original document appearance on white background
-                    bitmap.eraseColor(Color.WHITE)
-                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    pageCache.put(cacheKey, bitmap)
-                    bitmap
                 }
             }
         }
     }
 
     override fun close() {
+        if (closed) return
         closed = true
         runCatching { pageCache.evictAll() }
-        runCatching { renderer.close() }
-        runCatching { pfd.close() }
-        runCatching { tempFile?.delete() }
+        // Acquire nativeLock off the calling thread if a page render is in progress
+        if (nativeLock.tryLock()) {
+            try {
+                runCatching { renderer.close() }
+                runCatching { pfd.close() }
+                runCatching { tempFile?.delete() }
+            } finally {
+                nativeLock.unlock()
+            }
+        } else {
+            Thread({
+                nativeLock.withLock {
+                    runCatching { renderer.close() }
+                    runCatching { pfd.close() }
+                    runCatching { tempFile?.delete() }
+                }
+            }, "oneview-pdf-close").apply {
+                isDaemon = true
+                start()
+            }
+        }
     }
 }

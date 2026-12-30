@@ -63,6 +63,8 @@ class DocumentRouter(
             throw ce
         } catch (se: SecurityException) {
             LoadResult.Failure(DocumentError.PermissionDenied(diagnostic = se.message), metadata)
+        } catch (oom: OutOfMemoryError) {
+            LoadResult.Failure(DocumentError.FileTooLarge(diagnostic = oom.message), metadata)
         } catch (t: Throwable) {
             LoadResult.Failure(DocumentError.CorruptedDocument(diagnostic = t.message), metadata)
         }

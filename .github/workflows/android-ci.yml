@@ -98,6 +98,85 @@ jobs:
         run: |
           ! grep -qE 'android\.permission\.(INTERNET|MANAGE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE)' app/src/main/AndroidManifest.xml
 
+      - name: Inspect Built APK & Report Counts
+        working-directory: android
+        run: |
+          set -o pipefail
+          OUT="build-logs/apk-inspection.log"
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          AAPT2="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/aapt2"
+          if [ ! -x "$AAPT2" ]; then
+            AAPT2=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name aapt2 -type f 2>/dev/null | sort -V | tail -n 1 || true)
+          fi
+          {
+            echo "=== APK Badging ==="
+            if [ -x "$AAPT2" ] && [ -f "$APK" ]; then
+              "$AAPT2" dump badging "$APK" | grep -E '^(package:|sdkVersion:|targetSdkVersion:|application-label:|launchable-activity:)' || true
+              echo "=== APK Permissions ==="
+              PERMS=$("$AAPT2" dump permissions "$APK" || true)
+              echo "$PERMS"
+              if echo "$PERMS" | grep -qE 'uses-permission:.*(INTERNET|MANAGE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE)'; then
+                echo "ERROR: Forbidden permission found inside compiled APK!"
+                exit 1
+              fi
+              echo "Zero forbidden permissions confirmed in compiled APK."
+            else
+              echo "aapt2 or APK not available for badging inspection."
+            fi
+            echo "=== APK Contents Summary ==="
+            if [ -f "$APK" ]; then
+              unzip -l "$APK" | awk '/classes.*\.dex$|^.*lib\/|^.*res\// {print}' | head -n 40 || true
+              DEX_COUNT=$(unzip -Z1 "$APK" | grep -cE '^classes.*\.dex$' || true)
+              TOTAL_ENTRIES=$(unzip -Z1 "$APK" | wc -l | tr -d ' ')
+              echo "Total ZIP entries: $TOTAL_ENTRIES | DEX files: $DEX_COUNT"
+            fi
+          } 2>&1 | tee "$OUT"
+
+          python3 - <<'PY' | tee -a "$OUT"
+          import glob, os, xml.etree.ElementTree as ET
+
+          tests = failures = errors = skipped = 0
+          suites = 0
+          for path in sorted(glob.glob("app/build/test-results/testDebugUnitTest/TEST-*.xml")):
+              root = ET.parse(path).getroot()
+              suites += 1
+              tests += int(root.attrib.get("tests", 0))
+              failures += int(root.attrib.get("failures", 0))
+              errors += int(root.attrib.get("errors", 0))
+              skipped += int(root.attrib.get("skipped", 0))
+          passed = tests - failures - errors - skipped
+          print("=== JUnit XML Summary ===")
+          print(f"Suites: {suites} | Total: {tests} | Passed: {passed} | Failed: {failures} | Errors: {errors} | Skipped: {skipped}")
+
+          lint_counts = {"Error": 0, "Fatal": 0, "Warning": 0, "Information": 0}
+          lint_xml = "app/build/reports/lint-results-debug.xml"
+          if os.path.isfile(lint_xml):
+              lroot = ET.parse(lint_xml).getroot()
+              for issue in lroot.findall("issue"):
+                  sev = issue.attrib.get("severity", "Warning")
+                  lint_counts[sev] = lint_counts.get(sev, 0) + 1
+          print("=== Android Lint XML Summary ===")
+          print(f"Fatal: {lint_counts.get('Fatal', 0)} | Errors: {lint_counts.get('Error', 0)} | Warnings: {lint_counts.get('Warning', 0)} | Info: {lint_counts.get('Information', 0)}")
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as f:
+                  f.write("\n### JVM Unit Test Counts\n")
+                  f.write(f"- Suites: `{suites}` | Total: `{tests}` | Passed: `{passed}` | Failed: `{failures}` | Errors: `{errors}` | Skipped: `{skipped}`\n")
+                  f.write("\n### Android Lint Counts\n")
+                  f.write(f"- Fatal: `{lint_counts.get('Fatal', 0)}` | Errors: `{lint_counts.get('Error', 0)}` | Warnings: `{lint_counts.get('Warning', 0)}` | Info: `{lint_counts.get('Information', 0)}`\n")
+          PY
+          if [ -f "$OUT" ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            {
+              echo ""
+              echo "### APK Inspection"
+              echo '```text'
+              grep -E '^(package:|sdkVersion:|targetSdkVersion:|application-label:|launchable-activity:|uses-permission:|Zero forbidden|Total ZIP entries:)' "$OUT" || true
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+
       - name: Publish failure summary annotation
         if: failure()
         run: |

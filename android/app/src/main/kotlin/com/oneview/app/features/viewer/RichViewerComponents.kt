@@ -464,7 +464,7 @@ fun ArchiveBrowserView(
         }
 
         LazyColumn(modifier = Modifier.fillMaxSize()) {
-            items(filtered, key = { it.name }) { entry: ArchiveEntryInfo ->
+            itemsIndexed(filtered, key = { idx, entry -> "$idx:${entry.name}" }) { _, entry: ArchiveEntryInfo ->
                 val mime = SafeZipReader.guessMimeFromPath(entry.name)
                 val icon = when {
                     entry.isDirectory -> Icons.Outlined.Folder

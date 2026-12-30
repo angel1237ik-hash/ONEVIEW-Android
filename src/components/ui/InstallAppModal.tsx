@@ -6,7 +6,7 @@ import {useOnlineStatus} from '../../hooks/usePWAInstall';
 export const DIRECT_APK_RELEASE_URL =
   'https://github.com/angel1237ik-hash/ONEVIEW-Android/releases/download/latest-debug/ONEVIEW-latest-debug.apk';
 export const VERIFIED_ACTIONS_RUN_URL =
-  'https://github.com/angel1237ik-hash/ONEVIEW-Android/actions/runs/52582978341';
+  'https://github.com/angel1237ik-hash/ONEVIEW-Android/actions/runs/52772086231';
 
 type InstallModalProps = {
   open: boolean;
@@ -91,10 +91,10 @@ export function InstallAppModal({
         <div className="rounded-2xl bg-[var(--ov-bg)] border border-[var(--ov-divider)] p-4 space-y-3">
           <div className="space-y-1">
             <h4 className="text-[15px] font-semibold text-[var(--ov-text)]">
-              Native Android APK (19.3 MB)
+              Native Android APK (direct download)
             </h4>
             <p className="text-[13px] text-[var(--ov-muted)] leading-relaxed">
-              Full offline Kotlin viewer with DOCX, XLSX, PPTX, ODT, ODS, ODP, EPUB, RTF, PDF, and ZIP/CBZ/TAR/GZ support.
+              Full offline Kotlin viewer with DOCX, XLSX, PPTX, ODT, ODS, ODP, EPUB, RTF, PDF, and ZIP/CBZ/TAR/GZ support. No GitHub login or unzipping needed.
             </p>
           </div>
 
@@ -105,18 +105,18 @@ export function InstallAppModal({
             className="w-full h-11 rounded-xl bg-[var(--ov-surface)] border border-[var(--ov-divider)] text-[var(--ov-text)] text-[14px] font-medium inline-flex items-center justify-center gap-2 hover:bg-[var(--ov-elevated)] transition-colors"
           >
             <Download size={16} className="text-[var(--ov-accent)]" />
-            <span>Download Android APK</span>
+            <span>Download Android APK (~20 MB)</span>
           </a>
 
           <p className="text-[12px] text-[var(--ov-muted)] leading-relaxed">
-            After downloading, tap the <span className="font-mono">.apk</span> file on Android and allow installing from your browser if prompted. If the direct release link is not synced yet, download the zip from{' '}
+            After downloading, tap <span className="font-mono">ONEVIEW-latest-debug.apk</span> on your Android phone and allow installing from your browser if prompted. Latest verified build:{' '}
             <a
               href={VERIFIED_ACTIONS_RUN_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="text-[var(--ov-accent)] hover:underline inline-flex items-center gap-1"
             >
-              <span>CI Run #52582978341</span>
+              <span>CI Run #52772086231</span>
               <ExternalLink size={11} />
             </a>
             .
