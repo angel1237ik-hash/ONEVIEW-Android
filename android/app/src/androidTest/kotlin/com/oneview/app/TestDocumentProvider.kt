@@ -139,7 +139,8 @@ class TestDocumentProvider : ContentProvider() {
                 )
             }
             else -> {
-                ctx.assets.open("fixtures/$name").use { input ->
+                val assetName = if (name.endsWith(".gz", ignoreCase = true)) "$name.bin" else name
+                ctx.assets.open("fixtures/$assetName").use { input ->
                     FileOutputStream(file).use { output -> input.copyTo(output) }
                 }
             }
