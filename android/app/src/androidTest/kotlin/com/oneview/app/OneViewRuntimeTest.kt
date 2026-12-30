@@ -377,8 +377,7 @@ class OneViewRuntimeTest {
                 if (fixture == "sample_epub2.epub") {
                     assertTrue(
                         "Compact EPUB overflow menu missing (QA-012)",
-                        composeRule.onAllNodes(hasContentDescription("Reading and search options"))
-                            .fetchSemanticsNodes().isNotEmpty()
+                        waitForContentDescription("Reading and search options", 8_000L)
                     )
                 }
                 captureScreenshot(shotName)?.recycle()
