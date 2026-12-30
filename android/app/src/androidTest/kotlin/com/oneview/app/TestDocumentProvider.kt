@@ -191,13 +191,13 @@ class TestDocumentProvider : ContentProvider() {
         val displayName = uri.getQueryParameter("displayName") ?: name
         val cols = projection ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
         val cursor = MatrixCursor(cols)
-        val row = cols.map { col ->
-            when (col) {
+        val row: Array<Any?> = Array(cols.size) { index ->
+            when (cols[index]) {
                 OpenableColumns.DISPLAY_NAME -> displayName
                 OpenableColumns.SIZE -> if (name == "nonseekable_pipe.pdf") null else file?.length() ?: 0L
                 else -> null
             }
-        }.toTypedArray()
+        }
         cursor.addRow(row)
         return cursor
     }

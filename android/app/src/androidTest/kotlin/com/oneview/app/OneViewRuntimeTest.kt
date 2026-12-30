@@ -10,7 +10,11 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -149,11 +153,16 @@ class OneViewRuntimeTest {
     fun t01_firstLaunchNavigationThemingAndSettings() {
         launchMain().use {
             assertTrue("Home screen did not render", waitForTextContains("Documents."))
-            composeRule.onNodeWithText("Open a file").assertIsDisplayed()
+            composeRule.onAllNodesWithText("Open a file").onFirst().assertIsDisplayed()
             captureScreenshot("01_home_dark")?.recycle()
 
             composeRule.onNodeWithText("Files").performClick()
             assertTrue("Files header missing", waitForTextContains("Files"))
+            assertTrue("PDF filter chip missing", waitForTextContains("PDF"))
+            runCatching {
+                composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
+                    .performScrollToNode(hasText("Web"))
+            }
             assertTrue("Web filter chip missing (QA-010)", waitForTextContains("Web"))
             captureScreenshot("02_files_empty_list")?.recycle()
 
@@ -163,13 +172,25 @@ class OneViewRuntimeTest {
 
             composeRule.onNodeWithText("Settings").performClick()
             assertTrue("Settings header missing", waitForTextContains("Appearance"))
+            runCatching {
+                composeRule.onAllNodes(hasScrollToIndexAction()).onFirst()
+                    .performScrollToIndex(3)
+            }
             assertTrue("Version 0.3.0 missing", waitForTextContains("0.3.0"))
             captureScreenshot("04_settings_dark")?.recycle()
 
+            runCatching {
+                composeRule.onAllNodes(hasScrollToIndexAction()).onFirst()
+                    .performScrollToIndex(1)
+            }
             composeRule.onNodeWithText("Light").performClick()
             SystemClock.sleep(500)
             captureScreenshot("05_settings_light")?.recycle()
 
+            runCatching {
+                composeRule.onAllNodes(hasScrollToIndexAction()).onFirst()
+                    .performScrollToIndex(2)
+            }
             composeRule.onNodeWithText("Clear recent files").performClick()
             assertTrue("Clear confirm dialog missing", waitForTextContains("Clear recent files?"))
             captureScreenshot("06_settings_confirm_dialog")?.recycle()
