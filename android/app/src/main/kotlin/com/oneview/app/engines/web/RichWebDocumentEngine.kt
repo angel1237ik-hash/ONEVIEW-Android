@@ -99,7 +99,11 @@ class RichWebDocumentSession(
     override val supportsSearch: Boolean = true
     override val supportsPassword: Boolean = false
 
-    fun buildDisplayHtml(isDarkTheme: Boolean, fontSizePx: Int): String {
+    fun buildDisplayHtml(
+        isDarkTheme: Boolean,
+        fontSizePx: Int,
+        readerTheme: com.oneview.app.engines.structured.ReaderTheme? = null
+    ): String {
         return when (kind) {
             RichWebKind.SVG -> StructuredParsers.wrapOfflineSvgDocument(
                 rawSvg = rawSource,
@@ -126,7 +130,9 @@ class RichWebDocumentSession(
                         bodyHtml = sanitizedBodyOrHtml,
                         isDarkTheme = isDarkTheme,
                         fontSizePx = fontSizePx,
-                        title = metadata.displayName
+                        title = metadata.displayName,
+                        readerTheme = readerTheme,
+                        maxWidthPx = 820
                     )
                 }
             }
@@ -134,7 +140,9 @@ class RichWebDocumentSession(
                 bodyHtml = sanitizedBodyOrHtml,
                 isDarkTheme = isDarkTheme,
                 fontSizePx = fontSizePx,
-                title = metadata.displayName
+                title = metadata.displayName,
+                readerTheme = readerTheme,
+                maxWidthPx = 820
             )
         }
     }

@@ -1,0 +1,1314 @@
+# ONEVIEW — PREMIUM DOCUMENT RENDERING AND STRUCTURED VIEWING OVERHAUL
+
+## 1. Project context
+
+Project: ONEVIEW Android  
+Repository: https://github.com/angel1237ik-hash/ONEVIEW-Android  
+Platform: Android  
+Existing project: Continue and improve the current implementation. Do not rebuild unnecessarily or discard existing working features.
+
+ONEVIEW is intended to be a premium, universal, offline-first document viewing application.
+
+The primary objective is not simply to make documents technically open. It is to make every supported document open in a professional, visually appealing, properly structured and format-appropriate viewing experience.
+
+The user does not want a generic plain-text output screen, raw extracted contents, developer-style previews or minimally formatted representations.
+
+## 2. Core product philosophy
+
+Adopt the following principles:
+
+- Opening a document is not equivalent to rendering a document correctly.
+- Extracting text is not equivalent to preserving document structure.
+- Parsing a file is not equivalent to providing a professional viewing experience.
+- A successful unit test is not equivalent to visual correctness.
+- A non-crashing viewer is not necessarily a usable viewer.
+- Every format should have an appropriate dedicated viewing experience.
+- Preserve the author's intended appearance wherever technically supported.
+- Provide polished structured previews where exact rendering is unavailable.
+- Never misrepresent an incomplete preview as a faithful reproduction.
+
+The application should feel like a professionally developed document viewer that users would confidently use as their primary document application.
+
+## 3. First audit the existing application
+
+Before implementing changes, inspect the entire repository.
+
+Identify:
+
+- All supported document formats.
+- Existing rendering engines.
+- Existing parsers.
+- Existing viewer components.
+- Generic viewer implementations.
+- Text extraction mechanisms.
+- Document data models.
+- Formatting preservation capabilities.
+- Image extraction capabilities.
+- Table handling.
+- Font handling.
+- Layout handling.
+- Pagination.
+- Navigation controls.
+- Zoom implementation.
+- Compose UI architecture.
+- Theme handling.
+- Loading and error states.
+- Performance characteristics.
+- Current format limitations.
+
+Create an honest compatibility matrix.
+
+For each format, classify the current implementation:
+
+| Level | Description |
+|---|---|
+| Level 0 | Unsupported |
+| Level 1 | Raw or plain text extraction |
+| Level 2 | Basic structured preview |
+| Level 3 | Rich formatted preview |
+| Level 4 | High-fidelity format-specific rendering |
+| Level 5 | High-fidelity rendering with advanced interaction |
+
+Do not assign a higher level than demonstrated by actual runtime behavior.
+
+Identify every format currently relying on a generic plain-text viewer.
+
+## 4. Introduce a format-specific viewer architecture
+
+Design and implement a maintainable architecture in which each document category receives an appropriate renderer and UI.
+
+Suggested architecture:
+
+```text
+Document Entry
+      ↓
+File Type Detection
+      ↓
+Document Validation
+      ↓
+Viewer Selection
+      ↓
+Format-Specific Renderer
+      ↓
+Structured Document Model
+      ↓
+Dedicated Viewer UI
+      ↓
+Navigation / Zoom / Interaction
+```
+
+Suggested viewer modules or components:
+
+- PdfViewer
+- WordDocumentViewer
+- SpreadsheetViewer
+- PresentationViewer
+- EbookViewer
+- RichTextViewer
+- MarkdownViewer
+- HtmlViewer
+- JsonViewer
+- XmlViewer
+- CsvTableViewer
+- PlainTextViewer
+- SvgViewer
+- ImageViewer
+- ArchiveViewer
+- UnsupportedDocumentViewer
+
+These names are illustrative. Adapt them to the existing architecture.
+
+Separate:
+
+- Document loading.
+- Parsing.
+- Rendering.
+- Structured data.
+- UI presentation.
+- Interaction.
+- State management.
+- Error handling.
+- Resource management.
+
+Avoid one monolithic composable that handles every format through conditional text rendering.
+
+Maintain reusable shared components without forcing every format into the same presentation model.
+
+## 5. PDF — high-fidelity page rendering
+
+PDF is a critical priority.
+
+### Required experience
+
+A PDF should appear as an actual document consisting of properly rendered pages.
+
+Preserve, wherever supported:
+
+- Original page dimensions.
+- Original aspect ratio.
+- Fonts.
+- Typography.
+- Paragraph positioning.
+- Images.
+- Vector graphics.
+- Tables.
+- Charts.
+- Backgrounds.
+- Colors.
+- Headers.
+- Footers.
+- Page numbers.
+- Margins.
+- Page orientation.
+- Visual layout.
+- Embedded content.
+
+Do not extract PDF text and display it in a generic text composable as the primary PDF viewer.
+
+### PDF viewer requirements
+
+- Centered document pages.
+- Accurate page sizing.
+- Appropriate page separation.
+- Smooth vertical scrolling.
+- Horizontal scrolling when zoomed.
+- Pinch-to-zoom.
+- Double-tap zoom where appropriate.
+- Fit-to-width.
+- Fit-to-screen.
+- Page number indicator.
+- Total page count.
+- Jump-to-page functionality.
+- Page thumbnail navigation where feasible.
+- Full-screen reading mode.
+- Correct handling of mixed page sizes.
+- Correct portrait and landscape pages.
+- Lazy rendering of visible and nearby pages.
+- Memory-conscious bitmap management.
+- Lifecycle-safe resource disposal.
+- Background rendering.
+- Meaningful loading feedback.
+- Graceful handling of protected and corrupted PDFs.
+
+### Visual presentation
+
+Use a clean viewer background that makes document pages clearly distinguishable.
+
+Provide subtle page separation without excessive shadows, borders or decorative elements.
+
+Do not alter the original document colors in normal fidelity mode.
+
+If a reading or dark-document mode is introduced, make it optional and clearly separate it from faithful rendering.
+
+### PDF acceptance criteria
+
+A real, professionally formatted PDF must visually resemble the original document when opened.
+
+Verify this by rendering actual documents in the running application and comparing their appearance against a trusted reference renderer where available.
+
+## 6. Word documents — rich structured document experience
+
+Applicable formats include DOCX, DOCM and DOTX, within their supported viewing scope.
+
+Implement a dedicated rich document viewer.
+
+### Preserve and render
+
+- Document titles.
+- Heading hierarchy.
+- Paragraphs.
+- Paragraph spacing.
+- Line spacing.
+- Font sizes.
+- Font weight.
+- Font styles.
+- Font colors.
+- Text alignment.
+- Bold text.
+- Italic text.
+- Underlined text.
+- Strikethrough.
+- Bulleted lists.
+- Numbered lists.
+- Nested lists.
+- Hyperlinks.
+- Embedded images.
+- Image positioning where feasible.
+- Tables.
+- Table borders.
+- Table cell backgrounds.
+- Merged cells where feasible.
+- Headers.
+- Footers.
+- Page breaks.
+- Indentation.
+- Margins.
+- Page numbers where supported.
+
+### Rendering strategy
+
+Investigate the best maintained and technically feasible approach for Android.
+
+Evaluate:
+
+- Existing project libraries.
+- Structured document models.
+- Safe rich HTML generation.
+- Controlled WebView rendering.
+- Native Compose rich-text rendering.
+- Hybrid rendering.
+- High-fidelity document rendering libraries compatible with the project's constraints.
+
+Compare approaches based on:
+
+- Fidelity.
+- Performance.
+- Offline functionality.
+- Security.
+- Maintenance.
+- Licensing.
+- APK size.
+- Android compatibility.
+
+Do not blindly introduce a large dependency without evaluation.
+
+If exact Word pagination is not achievable, provide a visually polished rich document preview that preserves meaningful structure and formatting.
+
+Clearly document the difference between high-fidelity rendering and structured preview.
+
+### Word acceptance criteria
+
+Opening a professionally formatted resume, report, assignment, business proposal or document containing tables and images should produce a recognizable, organized and visually appealing representation.
+
+It must not appear as an unformatted text dump.
+
+## 7. Excel — dedicated spreadsheet viewing experience
+
+Applicable formats include XLSX, XLSM and XLTX, within supported viewing scope.
+
+Do not represent spreadsheets as generic text or a vertically concatenated list of cell values.
+
+### Required spreadsheet structure
+
+Implement a proper spreadsheet viewer with:
+
+- Row numbers.
+- Column letters.
+- Cell grid.
+- Horizontal scrolling.
+- Vertical scrolling.
+- Worksheet tabs.
+- Cell selection.
+- Cell value display.
+- Formatted values.
+- Dates.
+- Percentages.
+- Currency.
+- Decimal formatting.
+- Bold text.
+- Font colors.
+- Cell background colors.
+- Cell borders.
+- Alignment.
+- Merged cells where feasible.
+- Column width handling.
+- Row height handling.
+- Frozen row or column indicators where supported.
+- Zoom controls.
+- Empty cell preservation.
+- Multiple worksheet support.
+
+### Advanced features where feasible
+
+- Search.
+- Jump to cell.
+- Copy cell contents.
+- Formula display.
+- Cached formula result display.
+- Chart previews.
+- Sheet navigation.
+- Basic sorting and filtering only if accurately implemented.
+
+Do not claim formula recalculation unless the application actually performs it.
+
+Do not execute spreadsheet macros.
+
+### Performance
+
+Use virtualization or equivalent lazy rendering for large spreadsheets.
+
+Avoid constructing an entire large worksheet as thousands of eagerly composed UI elements.
+
+### Spreadsheet acceptance criteria
+
+A formatted financial statement, timetable, inventory sheet or academic spreadsheet should resemble an actual spreadsheet application.
+
+Rows, columns and relationships must remain understandable.
+
+## 8. PowerPoint — dedicated slide presentation experience
+
+Applicable formats include PPTX, PPTM and PPSX, within supported viewing scope.
+
+### Required experience
+
+A presentation should be displayed slide by slide, not as extracted paragraphs.
+
+Preserve where technically feasible:
+
+- Slide aspect ratio.
+- Text positioning.
+- Text formatting.
+- Slide titles.
+- Images.
+- Backgrounds.
+- Shapes.
+- Lines.
+- Tables.
+- Charts.
+- Text boxes.
+- Slide order.
+- Slide dimensions.
+- Layout hierarchy.
+- Theme colors.
+
+### Viewer controls
+
+- Previous slide.
+- Next slide.
+- Swipe navigation.
+- Slide counter.
+- Slide thumbnail list.
+- Jump to slide.
+- Full-screen presentation mode.
+- Pinch-to-zoom where appropriate.
+- Correct orientation.
+- Fit slide to screen.
+
+### Limitations
+
+If animations, transitions, embedded media, advanced shapes or complex layouts cannot be faithfully rendered, document them honestly.
+
+Do not execute macros.
+
+### Presentation acceptance criteria
+
+A professional presentation should appear as a series of recognizable slides with meaningful visual layout, not a list of slide text.
+
+## 9. OpenDocument formats
+
+Implement format-appropriate viewers for:
+
+### ODT
+
+Use the rich document viewing experience with:
+
+- Headings.
+- Paragraph formatting.
+- Lists.
+- Images.
+- Tables.
+- Text styling.
+- Alignment.
+- Spacing.
+
+### ODS
+
+Use the dedicated spreadsheet experience.
+
+### ODP
+
+Use the dedicated presentation experience.
+
+Preserve existing ODF support while improving its structure and visual quality.
+
+## 10. EPUB — premium e-book reading experience
+
+Implement a dedicated reading experience rather than a generic file viewer.
+
+### Requirements
+
+- Proper chapter organization.
+- Book title.
+- Author information where available.
+- Table of contents.
+- Chapter navigation.
+- Paragraph spacing.
+- Heading hierarchy.
+- Embedded images.
+- Links.
+- Text alignment.
+- Adjustable font size.
+- Adjustable reading width.
+- Comfortable line spacing.
+- Reading progress.
+- Light theme.
+- Dark theme.
+- Sepia theme where feasible.
+- Resume reading position.
+- Smooth chapter navigation.
+
+Preserve EPUB structure and formatting where compatible with reading preferences.
+
+Handle EPUB 2 and EPUB 3 features within the actual supported implementation.
+
+Do not bypass DRM or protected content restrictions.
+
+## 11. Markdown — beautiful rendered documents
+
+Markdown must render as a polished document.
+
+Support:
+
+- H1 through H6 headings.
+- Bold.
+- Italic.
+- Strikethrough.
+- Inline code.
+- Fenced code blocks.
+- Syntax highlighting where feasible.
+- Ordered lists.
+- Unordered lists.
+- Nested lists.
+- Checklists.
+- Blockquotes.
+- Links.
+- Images.
+- Tables.
+- Horizontal dividers.
+- Proper paragraph spacing.
+
+Provide a clean reading layout with consistent typography.
+
+Optionally allow switching between rendered preview and raw source.
+
+## 12. HTML — properly rendered document experience
+
+HTML should render as structured content, not raw HTML tags.
+
+Support safe, offline rendering of:
+
+- Headings.
+- Paragraphs.
+- Tables.
+- Images.
+- Lists.
+- Links.
+- CSS styling where supported.
+- Code blocks.
+- Document sections.
+
+Security requirements:
+
+- Restrict unnecessary network access.
+- Do not execute arbitrary JavaScript by default.
+- Prevent unsafe file access.
+- Restrict unsafe URI schemes.
+- Avoid exposing application internals.
+- Use safe content-loading mechanisms.
+- Handle external links explicitly.
+
+Preserve meaningful layout without compromising privacy or security.
+
+## 13. JSON — structured tree viewer
+
+Do not show large JSON files as one plain block of text.
+
+Implement:
+
+- Syntax highlighting.
+- Collapsible objects.
+- Collapsible arrays.
+- Expand and collapse all.
+- Key-value alignment.
+- Indentation.
+- String differentiation.
+- Number differentiation.
+- Boolean differentiation.
+- Null differentiation.
+- Search.
+- Path display where feasible.
+- Copy value or key where feasible.
+- Raw view toggle.
+
+Handle malformed JSON with a clear parsing error.
+
+## 14. XML — structured hierarchy viewer
+
+Implement:
+
+- Syntax highlighting.
+- Collapsible nodes.
+- Proper indentation.
+- Attributes.
+- Element values.
+- Namespace visibility.
+- Search.
+- Expand and collapse.
+- Raw source toggle.
+
+Avoid unnecessary entity expansion or unsafe external entity processing.
+
+## 15. CSV and TSV — proper tabular viewer
+
+Implement a spreadsheet-like table viewer with:
+
+- Rows.
+- Columns.
+- Header recognition where appropriate.
+- Cell borders or clear separation.
+- Horizontal scrolling.
+- Vertical scrolling.
+- Cell selection.
+- Search.
+- Column width adaptation.
+- Delimiter detection where appropriate.
+- Quoted-field handling.
+- Empty-cell preservation.
+- Unicode support.
+- Large-file virtualization.
+
+Do not display CSV as a comma-separated wall of text.
+
+## 16. TXT — intentionally simple but premium
+
+Plain text files should remain plain text, but the reading experience should still be polished.
+
+Provide:
+
+- Comfortable typography.
+- Appropriate margins.
+- Consistent line spacing.
+- Word wrap.
+- Horizontal scrolling option.
+- Font-size adjustment.
+- Search.
+- Text selection.
+- Copy.
+- Line numbers where appropriate.
+- Encoding detection.
+- Large-file handling.
+- Light and dark themes.
+
+Do not artificially convert plain text into a complex document.
+
+The distinction is intentional simplicity versus poor presentation.
+
+## 17. RTF — rich text viewing
+
+Preserve where supported:
+
+- Font styles.
+- Bold.
+- Italic.
+- Underline.
+- Font colors.
+- Paragraphs.
+- Alignment.
+- Lists.
+- Tables where feasible.
+- Embedded images where feasible.
+
+Provide a formatted document experience rather than raw RTF control codes.
+
+## 18. SVG and image formats
+
+### SVG
+
+- Render actual scalable graphics.
+- Preserve aspect ratio.
+- Preserve colors.
+- Preserve supported shapes and paths.
+- Support zoom.
+- Support pan.
+- Avoid rasterizing unnecessarily at low resolution.
+- Handle malformed or unsafe SVG safely.
+
+### Images
+
+- Proper aspect ratio.
+- Fit-to-screen.
+- Pinch-to-zoom.
+- Pan.
+- Double-tap zoom.
+- Full-screen mode.
+- Image dimensions.
+- Appropriate background for transparent images.
+- Correct orientation.
+
+## 19. Archive viewing
+
+For supported ZIP, JAR, CBZ and other existing archive formats, provide an organized archive experience.
+
+### Requirements
+
+- File and folder hierarchy.
+- Expandable folders.
+- File-type icons.
+- Filename.
+- File size.
+- Sorting.
+- Search where feasible.
+- Entry count.
+- Open supported internal files where technically feasible.
+- Clear unsupported-entry handling.
+
+For comic-book archives such as CBZ, implement a page-oriented image reading experience rather than a generic archive listing when feasible.
+
+Security:
+
+- Prevent path traversal.
+- Protect against decompression bombs.
+- Enforce sensible resource limits.
+- Never automatically execute archived files.
+
+## 20. Common premium viewer design system
+
+Build a consistent ONEVIEW document viewer design language.
+
+The interface should feel modern, clean, refined and intentional.
+
+### Design direction
+
+- Minimal but not empty.
+- Premium but not flashy.
+- Professional but approachable.
+- Modern but timeless.
+- Functional without clutter.
+- Smooth without unnecessary animation.
+- Consistent across formats.
+- Adapted to each document category.
+
+### Shared components
+
+Create or improve:
+
+- Viewer top bar.
+- Document title area.
+- Back navigation.
+- Format indicator where useful.
+- Overflow menu.
+- Search control.
+- Page or section counter.
+- Bottom navigation controls where appropriate.
+- Zoom controls.
+- Thumbnail drawer or sheet.
+- Loading state.
+- Error state.
+- Password entry dialog.
+- Unsupported-format state.
+- Empty-document state.
+- Full-screen mode.
+- Theme controls.
+
+### Visual quality
+
+Audit and improve:
+
+- Typography.
+- Icon consistency.
+- Alignment.
+- Padding.
+- Margins.
+- Touch targets.
+- Color contrast.
+- Document background.
+- Surface hierarchy.
+- Corner radius consistency.
+- Divider usage.
+- Toolbar density.
+- Visual balance.
+- Loading indicators.
+- Empty states.
+- Error states.
+- Dark theme.
+- Light theme.
+- Orientation changes.
+- Small-screen usability.
+- Tablet and large-screen layouts.
+
+Do not overdesign the viewer with excessive gradients, unnecessary cards or decorative effects.
+
+The document itself should remain the primary focus.
+
+## 21. Create appropriate viewing modes
+
+Where technically appropriate, distinguish the following modes.
+
+### A. Fidelity mode
+
+- Preserve original document appearance as accurately as possible.
+- Prioritize layout and formatting.
+- Maintain original page or slide proportions.
+- Do not apply arbitrary typography changes.
+
+### B. Structured preview mode
+
+- Preserve meaningful document hierarchy.
+- Preserve supported styling.
+- Adapt content to mobile screens where appropriate.
+- Clearly identify limitations when fidelity differs.
+
+### C. Reading mode
+
+- Optimize for readability.
+- Allow typography adjustments.
+- Provide comfortable margins.
+- Allow theme customization.
+- Use only where appropriate for the format.
+
+Do not force every format to support every mode.
+
+For example, a PDF fidelity viewer and an EPUB reading viewer have fundamentally different requirements.
+
+## 22. Loading experience
+
+Improve document loading so users receive clear feedback.
+
+Where feasible, use progressive loading:
+
+1. Recognize the document.
+2. Initialize the appropriate renderer.
+3. Display initial content as soon as safely available.
+4. Load remaining pages or sections progressively.
+5. Allow interaction when content is ready.
+
+Avoid:
+
+- Blank screens.
+- Frozen-looking interfaces.
+- Infinite loading.
+- Flickering.
+- Repeated layout jumps.
+- Unnecessary blocking.
+- Generic errors masking the underlying problem.
+
+Use lightweight placeholders or loading indicators where useful.
+
+Do not display fake progress percentages.
+
+## 23. Error experience
+
+Implement polished, meaningful error screens.
+
+Examples:
+
+- This document is password protected.
+- This file appears to be corrupted.
+- This format is not currently supported.
+- This document contains features that cannot be fully displayed.
+- Unable to access this file.
+- This document is too large to process safely.
+- Unable to render this page.
+
+Provide a retry action only where retrying is meaningful.
+
+Avoid exposing raw stack traces to ordinary users while retaining useful diagnostics for debugging.
+
+Do not silently downgrade a document to raw text when rendering fails without informing the user.
+
+## 24. Security, privacy and offline requirements
+
+Preserve ONEVIEW's offline-first design.
+
+- No unnecessary internet permissions.
+- No unnecessary document uploads.
+- No document content sent to external services.
+- No arbitrary JavaScript execution.
+- No Office macro execution.
+- No unsafe archive extraction.
+- No XML external entity processing.
+- No unsafe file URI exposure.
+- No document contents in production logs.
+- Proper content URI permission handling.
+- Safe temporary file management.
+- Safe resource limits.
+- Safe embedded resource handling.
+
+Do not sacrifice privacy or security merely to improve visual fidelity.
+
+## 25. Performance and memory management
+
+A beautiful viewer must also remain responsive.
+
+Implement or improve:
+
+- Lazy page rendering.
+- Lazy slide rendering.
+- Spreadsheet virtualization.
+- Image downsampling where appropriate.
+- Bitmap caching.
+- Bounded caches.
+- Resource disposal.
+- Background processing.
+- Cancellation of obsolete rendering work.
+- Stable Compose state.
+- Lifecycle-aware rendering.
+- Avoidance of unnecessary recomposition.
+- Large-file handling.
+- Low-memory behavior.
+- Efficient scrolling.
+
+Measure rather than assume performance.
+
+Test on at least one representative lower-resource Android configuration if feasible.
+
+Avoid loading every page, slide, worksheet or archive entry into memory simultaneously.
+
+## 26. Build a professional document test corpus
+
+Create realistic test documents rather than testing only trivial sample files.
+
+Use generated or appropriately licensed fixtures.
+
+### PDF fixtures
+
+- Professionally formatted report.
+- Resume with columns.
+- Invoice.
+- Textbook page.
+- Assignment with tables.
+- Scientific paper.
+- Scanned document.
+- Image-heavy brochure.
+- Landscape document.
+- Mixed-size multipage document.
+- Complex vector document.
+
+### Word fixtures
+
+- Professional resume.
+- Business proposal.
+- Academic assignment.
+- Report with headings.
+- Document with tables.
+- Document with embedded images.
+- Nested lists.
+- Colored headings.
+- Header and footer.
+- Multiple page breaks.
+
+### Excel fixtures
+
+- Financial statement.
+- Inventory spreadsheet.
+- Timetable.
+- Grade sheet.
+- Multiple worksheets.
+- Formatted cells.
+- Merged cells.
+- Colored headers.
+- Large worksheet.
+- Cached formula values.
+
+### PowerPoint fixtures
+
+- Professional business presentation.
+- Academic presentation.
+- Image-heavy slides.
+- Charts and tables.
+- Different aspect ratios.
+- Colored backgrounds.
+- Complex text placement.
+- Multiple slides.
+
+### EPUB fixtures
+
+- Text-heavy book.
+- Illustrated book.
+- Multiple chapters.
+- Table of contents.
+- Mixed typography.
+
+### Structured data fixtures
+
+- Nested JSON.
+- Large JSON.
+- Complex XML.
+- Large CSV.
+- Unicode text.
+- Markdown with tables and code.
+
+Record expected behavior for every fixture.
+
+## 27. Visual quality testing
+
+This is mandatory.
+
+Do not rely exclusively on unit tests, compilation or successful parsing.
+
+Install and run the actual application.
+
+Open representative documents.
+
+Inspect the rendered result.
+
+Where feasible, compare against trusted reference renderers such as appropriate desktop or mobile document applications.
+
+Evaluate:
+
+- Layout similarity.
+- Structural correctness.
+- Typography.
+- Spacing.
+- Alignment.
+- Color preservation.
+- Image placement.
+- Table integrity.
+- Page boundaries.
+- Slide composition.
+- Spreadsheet relationships.
+- Text readability.
+- Navigation usability.
+
+Use screenshot-based testing where appropriate.
+
+Pixel-perfect equality is not always necessary or realistic for structured previews, but the document must remain visually coherent and faithful to its supported rendering level.
+
+### Required visual evidence
+
+Capture actual application screenshots showing:
+
+- PDF document.
+- Multipage PDF.
+- Formatted Word document.
+- Word table.
+- Word document with images.
+- Excel worksheet.
+- Excel worksheet tabs.
+- PowerPoint slide.
+- PowerPoint thumbnail navigation.
+- EPUB reading view.
+- Markdown preview.
+- JSON tree.
+- XML tree.
+- CSV table.
+- Image viewer.
+- Archive browser.
+- Loading state.
+- Error state.
+- Light theme.
+- Dark theme.
+- Full-screen viewing.
+- Zoomed document.
+
+Do not substitute mockups, generated illustrations or design proposals for actual runtime screenshots.
+
+## 28. Functional testing
+
+For every supported format, test:
+
+1. Opening through the internal application.
+2. Opening through Android's file picker.
+3. Opening through external ACTION_VIEW intents.
+4. Correct document detection.
+5. Correct viewer selection.
+6. Successful rendering.
+7. Visible meaningful content.
+8. Scrolling.
+9. Zooming where supported.
+10. Navigation.
+11. Switching documents.
+12. Closing documents.
+13. Reopening documents.
+14. Backgrounding the application.
+15. Returning to the application.
+16. Device rotation.
+17. Process recreation where feasible.
+18. Error handling.
+19. Memory stability.
+20. Repeated usage.
+
+Implement automated regression tests for each major viewer.
+
+## 29. Runtime verification
+
+Autonomously provision an Android emulator using available infrastructure.
+
+Use:
+
+- Existing emulator.
+- Gradle Managed Devices.
+- GitHub Actions emulator.
+- Hardware-accelerated runtime.
+- Software-rendered fallback.
+
+Test on available representative Android API levels.
+
+At minimum, execute the critical document rendering tests on one actual Android runtime before claiming runtime verification.
+
+Capture:
+
+- Device configuration.
+- Android version.
+- API level.
+- APK version.
+- Commit hash.
+- Screenshots.
+- Instrumentation results.
+- Logcat.
+- Rendering errors.
+- Performance observations.
+- Crash and ANR results.
+
+If runtime infrastructure is unavailable, clearly distinguish implemented functionality from verified functionality.
+
+## 30. Automated quality improvement loop
+
+Follow this iterative process:
+
+1. Inspect existing viewer.
+2. Identify structural deficiencies.
+3. Select appropriate rendering approach.
+4. Implement format-specific viewer.
+5. Build.
+6. Run unit tests.
+7. Install application.
+8. Open representative document.
+9. Inspect actual appearance.
+10. Compare against expected structure.
+11. Identify visual defects.
+12. Fix defects.
+13. Retest.
+14. Capture evidence.
+15. Run regression tests.
+16. Repeat for each format.
+
+Do not stop after implementing the parser.
+
+Do not stop after successful compilation.
+
+Do not stop after confirming that text is visible.
+
+Continue until the actual document experience is appropriately structured and visually acceptable for the supported rendering level.
+
+## 31. Quality grading
+
+Grade each format using the following dimensions.
+
+| Dimension | Evaluation |
+|---|---|
+| Opens successfully | Technical functionality |
+| Structural preservation | Meaningful hierarchy retained |
+| Formatting preservation | Supported styling retained |
+| Visual fidelity | Similarity to intended appearance |
+| Navigation | Ease of movement |
+| Readability | Comfort and clarity |
+| Responsiveness | Smooth interaction |
+| Memory stability | Resource management |
+| Error handling | Graceful failure |
+| Professional appearance | Overall viewing quality |
+
+Use a 0–5 scale for each dimension.
+
+Define scores:
+
+- 0 — Not implemented.
+- 1 — Major deficiencies.
+- 2 — Basic functionality.
+- 3 — Acceptable structured experience.
+- 4 — Polished and reliable experience.
+- 5 — Excellent experience within the tested scope.
+
+Provide justification for each score.
+
+Do not invent scores for untested behavior.
+
+### Priority
+
+Prioritize improvements in this order unless repository findings justify a different technical sequence:
+
+1. PDF.
+2. Word documents.
+3. Excel spreadsheets.
+4. PowerPoint presentations.
+5. OpenDocument formats.
+6. EPUB.
+7. Markdown and HTML.
+8. JSON and XML.
+9. CSV and TSV.
+10. TXT and RTF.
+11. SVG and images.
+12. Archive viewers.
+
+Within each priority, complete implementation and meaningful verification before moving on.
+
+## 32. GitHub and project continuity
+
+Repository:
+
+https://github.com/angel1237ik-hash/ONEVIEW-Android
+
+Requirements:
+
+- Continue from the latest available main branch.
+- Preserve existing working features.
+- Avoid unrelated rewrites.
+- Maintain clean architecture.
+- Update dependencies responsibly.
+- Maintain existing tests.
+- Add new tests.
+- Update documentation.
+- Update compatibility matrices.
+- Commit verified changes.
+- Push if write access is available.
+- Trigger or monitor CI if available.
+- Produce a fresh APK.
+- Record APK SHA-256.
+- Provide commit and workflow references.
+
+Do not claim a commit, push, workflow, runtime test or APK verification without actual evidence.
+
+## 33. Required deliverables
+
+Create:
+
+1. **DOCUMENT_RENDERING_AUDIT.md**
+2. **DOCUMENT_VIEWER_ARCHITECTURE.md**
+3. **DOCUMENT_COMPATIBILITY_MATRIX.md**
+4. **VISUAL_FIDELITY_REPORT.md**
+5. **FORMAT_SPECIFIC_TEST_REPORT.md**
+6. **DOCUMENT_PERFORMANCE_REPORT.md**
+7. **DOCUMENT_RENDERING_LIMITATIONS.md**
+8. Updated source code.
+9. Format-specific viewer implementations.
+10. Automated regression tests.
+11. Representative document fixtures.
+12. Genuine runtime screenshots.
+13. Runtime logs.
+14. Fresh APK.
+15. APK SHA-256 checksum.
+16. Git commit reference.
+17. CI workflow reference.
+
+## 34. Required final report
+
+### Executive summary
+
+Explain:
+
+- What was previously wrong or insufficient.
+- Which formats used generic or plain-text previews.
+- Which viewers were improved.
+- Which rendering engines changed.
+- Which visual improvements were implemented.
+- Which formats now have dedicated viewers.
+- Which limitations remain.
+
+### Before and after compatibility matrix
+
+| Format | Previous implementation | New implementation | Fidelity level | Runtime verified | Remaining limitations |
+|---|---|---|---|---|---|
+| PDF | | | | | |
+| DOCX | | | | | |
+| XLSX | | | | | |
+| PPTX | | | | | |
+| ODT | | | | | |
+| ODS | | | | | |
+| ODP | | | | | |
+| EPUB | | | | | |
+| Markdown | | | | | |
+| HTML | | | | | |
+| JSON | | | | | |
+| XML | | | | | |
+| CSV | | | | | |
+| TXT | | | | | |
+| RTF | | | | | |
+| SVG | | | | | |
+| Images | | | | | |
+| Archives | | | | | |
+
+### Visual quality evidence
+
+For each major format, include:
+
+- Actual screenshot.
+- Fixture used.
+- Expected appearance.
+- Actual appearance.
+- Supported features.
+- Unsupported features.
+- Visual defects discovered.
+- Fixes applied.
+- Remaining limitations.
+
+### Runtime test summary
+
+| Category | Total | Passed | Failed | Blocked | Not executed |
+|---|---:|---:|---:|---:|---:|
+| PDF rendering | | | | | |
+| Word rendering | | | | | |
+| Spreadsheet rendering | | | | | |
+| Presentation rendering | | | | | |
+| E-book rendering | | | | | |
+| Structured text | | | | | |
+| External intents | | | | | |
+| Visual testing | | | | | |
+| Performance | | | | | |
+| Regression | | | | | |
+
+### Viewer quality scores
+
+Provide evidence-based scores for each major format.
+
+### Final build information
+
+- Version.
+- Version code.
+- Commit.
+- Branch.
+- Build status.
+- Runtime status.
+- APK size.
+- SHA-256.
+- APK download link.
+- CI run.
+- Evidence artifact.
+
+## 35. Final verdict rules
+
+Choose exactly one:
+
+### VERDICT 1 — PREMIUM DOCUMENT VIEWING VERIFIED
+
+Use only when the major supported formats have dedicated, polished viewing experiences and the relevant behavior has been verified on a running Android application with actual visual evidence.
+
+### VERDICT 2 — STRUCTURED VIEWERS IMPLEMENTED AND PARTIALLY VERIFIED
+
+Use when meaningful improvements are implemented and some runtime visual verification is complete, but coverage remains incomplete.
+
+### VERDICT 3 — VIEWERS IMPROVED, RUNTIME VISUAL VERIFICATION PENDING
+
+Use when source changes exist but actual visual runtime verification is incomplete.
+
+### VERDICT 4 — DOCUMENT VIEWING QUALITY STILL INSUFFICIENT
+
+Use when major formats still rely on generic plain-text output, unreliable rendering or visibly deficient previews.
+
+### VERDICT 5 — INVESTIGATION OR IMPLEMENTATION BLOCKED
+
+Use only when a genuine technical or infrastructure limitation prevents meaningful progress.
+
+Never declare premium document viewing verified merely because:
+
+- The application compiles.
+- The APK builds.
+- Parsers return data.
+- JVM tests pass.
+- Text appears on screen.
+- A document opens without crashing.
+
+## 36. Immediate instruction
+
+Start with the current PDF rendering issue and the existing document viewer architecture.
+
+Then progressively upgrade every supported document category.
+
+The final product should feel like a proper universal document viewing application, not a collection of file parsers attached to a generic text screen.
+
+Prioritize genuine document structure, visual quality, readability, navigation, reliability and honest compatibility.
+
+Execute the work autonomously. Do not merely provide a proposed design. Implement, build, test, inspect, improve and report actual evidence.
+
+The goal is:
+
+**ONEVIEW should open documents in a way that immediately feels professional, structured, trustworthy and pleasant to use.**

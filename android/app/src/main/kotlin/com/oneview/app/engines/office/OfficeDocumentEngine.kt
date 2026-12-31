@@ -130,14 +130,20 @@ class OfficeDocumentSession(
     override val supportsSearch: Boolean = document is ParsedOfficeDocument.Workbook
     override val supportsPassword: Boolean = false
 
-    fun renderHtmlDocument(isDarkTheme: Boolean, fontSizePx: Int): String {
+    fun renderHtmlDocument(
+        isDarkTheme: Boolean,
+        fontSizePx: Int,
+        readerTheme: com.oneview.app.engines.structured.ReaderTheme? = null
+    ): String {
         val rich = document as? ParsedOfficeDocument.RichHtml ?: return ""
         val note = """<div class="ov-note">${StructuredParsers.escapeHtml(rich.fidelityNote)}</div>"""
         return StructuredParsers.wrapOfflineHtmlDocument(
-            bodyHtml = note + rich.bodyHtml,
+            bodyHtml = note + """<div class="ov-paper">${rich.bodyHtml}</div>""",
             isDarkTheme = isDarkTheme,
             fontSizePx = fontSizePx,
-            title = metadata.displayName
+            title = metadata.displayName,
+            readerTheme = readerTheme,
+            maxWidthPx = 820
         )
     }
 
@@ -145,17 +151,32 @@ class OfficeDocumentSession(
         val deck = document as? ParsedOfficeDocument.Deck ?: return ""
         val slide = deck.slides.getOrNull(slideIndex.coerceIn(0, (deck.slides.size - 1).coerceAtLeast(0)))
             ?: return ""
-        val cardBg = if (isDarkTheme) "#131A2C" else "#FFFFFF"
+        val defaultBg = if (isDarkTheme) "#131A2C" else "#FFFFFF"
+        val cardBg = slide.bgColorHex ?: defaultBg
         val cardBorder = if (isDarkTheme) "#2A3958" else "#CBD5E1"
+        val aspectPct = (100f / slide.aspectRatio.coerceIn(0.6f, 2.5f)).toInt()
         val extraCss = """
+            body {
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              min-height: 100vh;
+              padding: 16px;
+            }
             .ov-slide {
+              width: 100%;
+              max-width: 960px;
               background: $cardBg;
               border: 1px solid $cardBorder;
               border-radius: 14px;
-              padding: 22px 24px;
-              min-height: 55vh;
-              box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+              padding: 24px 28px;
+              min-height: ${aspectPct.coerceIn(45, 78)}vw;
+              box-shadow: 0 10px 30px rgba(0,0,0,0.16);
+              display: flex;
+              flex-direction: column;
+              justify-content: center;
             }
+            .ov-slide h2 { border-bottom: none; margin-top: 0; font-size: 1.55em; }
         """.trimIndent()
         return StructuredParsers.wrapOfflineHtmlDocument(
             bodyHtml = """<div class="ov-slide">${slide.bodyHtml}</div>""",

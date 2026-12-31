@@ -13,6 +13,7 @@ import {
   OneViewEmptyState,
   OneViewFileRow,
   OneViewSearchBar,
+  OneViewSectionHeader,
 } from '../ui/OneViewUi';
 
 type Props = {
@@ -37,7 +38,9 @@ const FILTER_OPTIONS: Array<{id: DocumentCategory | 'all'; label: string}> = [
   {id: 'text', label: 'Text'},
   {id: 'archive', label: 'Archives'},
   {id: 'web', label: 'Web'},
-  {id: 'other', label: 'More'},
+  {id: 'email', label: 'Email'},
+  {id: 'publishing', label: 'Publishing'},
+  {id: 'other', label: 'Other'},
 ];
 
 export function FilesScreen({
@@ -78,42 +81,32 @@ export function FilesScreen({
   }, [docs, activeCategory, query, sortBy]);
 
   return (
-    <div className="max-w-5xl mx-auto px-5 sm:px-6 lg:px-10 py-6 md:py-8 space-y-5">
-      <header className="flex items-center justify-between gap-4">
-        <h1 className="text-[26px] font-bold tracking-tight text-[var(--ov-text)]">Files</h1>
+    <div className="max-w-5xl mx-auto px-5 sm:px-6 lg:px-8 py-12 md:py-14 space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <OneViewSectionHeader
+          title="All files"
+          subtitle={`${visible.length} of ${docs.length} local ${
+            docs.length === 1 ? 'document' : 'documents'
+          } shown.`}
+        />
         <button
           type="button"
           onClick={onOpenPicker}
-          className="h-10 px-4 rounded-xl bg-[var(--ov-accent)] text-white text-[13px] font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 hover:opacity-90"
+          className="h-10 px-4 rounded-xl bg-[var(--ov-accent)] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 hover:opacity-92 active:scale-[0.985] transition-all self-start sm:self-auto mb-5"
         >
           <FileUp size={16} />
-          <span>Open</span>
+          <span>Add file</span>
         </button>
-      </header>
+      </div>
 
-      <OneViewSearchBar
-        value={query}
-        onChange={setQuery}
-        placeholder="Search opened files..."
-      />
-
-      {/* Interactive filter & view controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          {FILTER_OPTIONS.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => onCategoryChange(opt.id)}
-              className={`h-9 px-3.5 rounded-xl text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors border ${
-                activeCategory === opt.id
-                  ? 'bg-[var(--ov-accent)] text-white border-transparent'
-                  : 'bg-[var(--ov-surface)] text-[var(--ov-muted)] border-[var(--ov-divider)] hover:text-[var(--ov-text)]'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
+      {/* Search + Sort + View Mode row */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <div className="flex-1">
+          <OneViewSearchBar
+            value={query}
+            onChange={setQuery}
+            placeholder="Filter opened files by name or extension..."
+          />
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -121,41 +114,65 @@ export function FilesScreen({
             aria-label="Sort files"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortField)}
-            className="h-9 px-3 rounded-xl bg-[var(--ov-surface)] border border-[var(--ov-divider)] text-[13px] text-[var(--ov-text)] focus:outline-none focus:border-[var(--ov-accent)]"
+            className="h-12 px-3.5 rounded-2xl bg-[var(--ov-surface)] border border-[var(--ov-divider)] text-[13px] font-medium text-[var(--ov-text)] focus:outline-none focus:border-[var(--ov-accent)] shadow-[var(--ov-shadow-sm)]"
           >
-            <option value="date">Date</option>
-            <option value="name">Name</option>
-            <option value="size">Size</option>
-            <option value="type">Type</option>
+            <option value="date">Sort: Date</option>
+            <option value="name">Sort: Name</option>
+            <option value="size">Sort: Size</option>
+            <option value="type">Sort: Type</option>
           </select>
 
-          <div className="flex items-center p-0.5 rounded-xl bg-[var(--ov-surface)] border border-[var(--ov-divider)]">
+          <div className="flex items-center p-1 rounded-2xl bg-[var(--ov-surface)] border border-[var(--ov-divider)] shadow-[var(--ov-shadow-sm)] h-12">
             <button
               type="button"
               aria-label="List view"
+              aria-pressed={viewMode === 'list'}
               onClick={() => setViewMode('list')}
-              className={`min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg ${
+              className={`min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl transition-colors ${
                 viewMode === 'list'
-                  ? 'bg-[var(--ov-elevated)] text-[var(--ov-text)]'
-                  : 'text-[var(--ov-muted)]'
+                  ? 'bg-[var(--ov-accent-soft)] text-[var(--ov-accent)]'
+                  : 'text-[var(--ov-muted)] hover:text-[var(--ov-text)]'
               }`}
             >
-              <List size={16} />
+              <List size={17} />
             </button>
             <button
               type="button"
               aria-label="Grid view"
+              aria-pressed={viewMode === 'grid'}
               onClick={() => setViewMode('grid')}
-              className={`min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg ${
+              className={`min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl transition-colors ${
                 viewMode === 'grid'
-                  ? 'bg-[var(--ov-elevated)] text-[var(--ov-text)]'
-                  : 'text-[var(--ov-muted)]'
+                  ? 'bg-[var(--ov-accent-soft)] text-[var(--ov-accent)]'
+                  : 'text-[var(--ov-muted)] hover:text-[var(--ov-text)]'
               }`}
             >
-              <LayoutGrid size={16} />
+              <LayoutGrid size={17} />
             </button>
           </div>
         </div>
+      </div>
+
+      {/* Wrapped interactive category filters — zero horizontal slider */}
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by category">
+        {FILTER_OPTIONS.map((opt) => {
+          const active = activeCategory === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => onCategoryChange(opt.id)}
+              aria-pressed={active}
+              className={`h-9 px-3.5 rounded-xl text-[13px] font-medium whitespace-nowrap transition-all border ${
+                active
+                  ? 'bg-[var(--ov-accent)] text-white border-transparent shadow-[var(--ov-shadow-sm)]'
+                  : 'bg-[var(--ov-surface)] text-[var(--ov-muted)] border-[var(--ov-divider)] hover:text-[var(--ov-text)] hover:border-[var(--ov-divider-strong)]'
+              }`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
       </div>
 
       {visible.length === 0 ? (
@@ -167,8 +184,15 @@ export function FilesScreen({
               ? 'Select a local file using the picker or drag and drop documents onto ONEVIEW.'
               : 'No opened documents match the active filter or search query.'
           }
-          actionLabel="Open a file"
-          onAction={onOpenPicker}
+          actionLabel={activeCategory !== 'all' || query.trim() ? 'Reset filters' : 'Open a file'}
+          onAction={
+            activeCategory !== 'all' || query.trim()
+              ? () => {
+                  onCategoryChange('all');
+                  setQuery('');
+                }
+              : onOpenPicker
+          }
         />
       ) : viewMode === 'list' ? (
         <div className="space-y-2.5">
@@ -183,7 +207,7 @@ export function FilesScreen({
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
           {visible.map((doc) => {
             const meta = CATEGORY_META[doc.category];
             return (
@@ -198,43 +222,47 @@ export function FilesScreen({
                     onOpenDoc(doc);
                   }
                 }}
-                className="flex flex-col p-4 rounded-2xl bg-[var(--ov-surface)] border border-[var(--ov-divider)] hover:bg-[var(--ov-elevated)] transition-colors cursor-pointer"
+                className="ov-card ov-card-interactive group flex flex-col p-4 rounded-2xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ov-accent)]"
               >
                 <div className="flex items-start justify-between gap-2 mb-4">
                   <div
-                    className="w-11 h-11 rounded-xl flex items-center justify-center"
+                    className="w-11 h-11 rounded-xl flex items-center justify-center transition-transform duration-200 group-hover:scale-105"
                     style={{backgroundColor: meta.bgTint}}
                   >
-                    <CategoryIcon category={doc.category} size={22} />
+                    <CategoryIcon category={doc.category} size={21} />
                   </div>
                   <div className="flex items-center">
                     <button
                       type="button"
                       onClick={(e) => onToggleFavorite(doc, e)}
                       aria-label={doc.isFavorite ? 'Remove from saved' : 'Save document'}
-                      className={`min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg ${
-                        doc.isFavorite ? 'text-[var(--ov-accent)]' : 'text-[var(--ov-muted)]'
+                      className={`min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl transition-colors ${
+                        doc.isFavorite
+                          ? 'text-[var(--ov-accent)]'
+                          : 'text-[var(--ov-muted)] hover:text-[var(--ov-text)] hover:bg-[var(--ov-elevated)]'
                       }`}
                     >
-                      <Star size={15} fill={doc.isFavorite ? 'currentColor' : 'none'} />
+                      <Star size={16} fill={doc.isFavorite ? 'currentColor' : 'none'} />
                     </button>
                     <button
                       type="button"
                       onClick={(e) => onDocMenu(doc, e)}
                       aria-label={`Actions for ${doc.name}`}
-                      className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg text-[var(--ov-muted)]"
+                      className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl text-[var(--ov-muted)] hover:text-[var(--ov-text)] hover:bg-[var(--ov-elevated)] transition-colors"
                     >
-                      <MoreVertical size={15} />
+                      <MoreVertical size={16} />
                     </button>
                   </div>
                 </div>
-                <div className="text-[14px] font-medium text-[var(--ov-text)] truncate">
+                <div className="text-[14px] font-semibold text-[var(--ov-text)] truncate group-hover:text-[var(--ov-accent)] transition-colors">
                   {doc.name}
                 </div>
-                <div className="mt-1 text-[12px] text-[var(--ov-muted)] tabular-nums truncate">
-                  {doc.extension.toUpperCase() || meta.shortLabel} · {formatFileSize(doc.sizeBytes)}
+                <div className="mt-1.5 text-[12px] text-[var(--ov-muted)] tabular-nums truncate">
+                  <span className="font-mono">{doc.extension.toUpperCase() || meta.shortLabel}</span>
+                  {' · '}
+                  {formatFileSize(doc.sizeBytes)}
                 </div>
-                <div className="mt-0.5 text-[11px] text-[var(--ov-muted)]">
+                <div className="mt-0.5 text-[12px] text-[var(--ov-muted)]">
                   {formatRelativeDate(doc.lastOpenedAt)}
                 </div>
               </div>

@@ -13,8 +13,8 @@
   --color-ov-text: var(--ov-text);
   --color-ov-muted: var(--ov-muted);
   --color-ov-divider: var(--ov-divider);
-  --color-ov-success: #22C55E;
-  --color-ov-warning: #F59E0B;
+  --color-ov-success: #16A34A;
+  --color-ov-warning: #D97706;
   --color-ov-error: #EF4444;
 
   --color-doc-pdf: #EF4444;
@@ -28,46 +28,103 @@
 }
 
 :root {
-  --ov-bg: #F6F8FC;
+  --ov-bg: #F5F7FB;
   --ov-surface: #FFFFFF;
-  --ov-elevated: #EEF2FA;
+  --ov-elevated: #EDF1F8;
+  --ov-surface-glass: rgba(245, 247, 251, 0.84);
   --ov-accent: #2563EB;
+  --ov-accent-soft: rgba(37, 99, 235, 0.09);
   --ov-accent-secondary: #7C3AED;
-  --ov-text: #111827;
-  --ov-muted: #64748B;
-  --ov-divider: #E2E8F0;
+  --ov-text: #0F172A;
+  --ov-muted: #5B677A;
+  --ov-divider: #E3E8F0;
+  --ov-divider-strong: #CBD5E1;
+  --ov-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
+  --ov-shadow-md: 0 8px 24px -8px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.03);
+  --ov-hero-glow: radial-gradient(ellipse 70% 55% at 50% -10%, rgba(37, 99, 235, 0.09), transparent 70%);
   color-scheme: light;
 }
 
 .dark {
-  --ov-bg: #0B0F1A;
-  --ov-surface: #141B2B;
-  --ov-elevated: #1D273B;
-  --ov-accent: #3478F6;
+  --ov-bg: #0A0E17;
+  --ov-surface: #121826;
+  --ov-elevated: #1A2336;
+  --ov-surface-glass: rgba(10, 14, 23, 0.84);
+  --ov-accent: #3B82F6;
+  --ov-accent-soft: rgba(59, 130, 246, 0.14);
   --ov-accent-secondary: #8B5CF6;
-  --ov-text: #F5F7FF;
-  --ov-muted: #94A3B8;
-  --ov-divider: #263044;
+  --ov-text: #F4F7FF;
+  --ov-muted: #93A1B7;
+  --ov-divider: #20293C;
+  --ov-divider-strong: #313E57;
+  --ov-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25), 0 4px 12px rgba(0, 0, 0, 0.18);
+  --ov-shadow-md: 0 10px 30px -10px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.25);
+  --ov-hero-glow: radial-gradient(ellipse 70% 55% at 50% -10%, rgba(59, 130, 246, 0.14), transparent 70%);
   color-scheme: dark;
 }
 
 .accent-violet {
   --ov-accent: #7C3AED;
+  --ov-accent-soft: rgba(124, 58, 237, 0.09);
+  --ov-hero-glow: radial-gradient(ellipse 70% 55% at 50% -10%, rgba(124, 58, 237, 0.09), transparent 70%);
 }
 
 .dark.accent-violet {
   --ov-accent: #8B5CF6;
+  --ov-accent-soft: rgba(139, 92, 246, 0.15);
+  --ov-hero-glow: radial-gradient(ellipse 70% 55% at 50% -10%, rgba(139, 92, 246, 0.15), transparent 70%);
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
 }
 
 html,
 body,
 #root {
-  height: 100%;
+  min-height: 100%;
   background-color: var(--ov-bg);
   color: var(--ov-text);
   font-family: var(--font-sans);
+  overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+.ov-hero-ambient {
+  background-image: var(--ov-hero-glow);
+}
+
+.ov-card {
+  background-color: var(--ov-surface);
+  border: 1px solid var(--ov-divider);
+  box-shadow: var(--ov-shadow-sm);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.ov-card-interactive:hover {
+  border-color: var(--ov-divider-strong);
+  box-shadow: var(--ov-shadow-md);
+  transform: translateY(-1px);
+}
+
+.ov-card-interactive:active {
+  transform: translateY(0) scale(0.992);
+}
+
+.ov-balance {
+  text-wrap: balance;
+}
+
+/* Enforce zero visible range sliders across the entire application */
+input[type="range"] {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

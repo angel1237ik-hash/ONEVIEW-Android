@@ -191,13 +191,77 @@ class PdfDocumentSession(
 
     private val mutex = Mutex()
     private val nativeLock = ReentrantLock()
-    private val pageCache = object : LruCache<String, Bitmap>(3) {}
+    private val pageCache = object : LruCache<String, Bitmap>(6) {}
+    private val thumbCache = object : LruCache<Int, Bitmap>(16) {}
+    private val pageSizeCache = HashMap<Int, Pair<Int, Int>>()
     @Volatile private var closed = false
 
     override val engineId: EngineId = EngineId.PDF_RENDERER
     override val pageCount: Int = renderer.pageCount
     override val supportsSearch: Boolean = false
     override val supportsPassword: Boolean = Build.VERSION.SDK_INT >= 35
+
+    /**
+     * Returns original page dimensions in PDF points (width x height) so continuous
+     * multi-page scrolling can reserve accurate aspect ratios for mixed portrait/landscape PDFs.
+     */
+    suspend fun getPageSizePt(pageIndex: Int): Pair<Int, Int> = withContext(Dispatchers.IO) {
+        val safeIndex = PdfRenderMath.clampPageIndex(pageIndex, pageCount)
+        synchronized(pageSizeCache) {
+            pageSizeCache[safeIndex]?.let { return@withContext it }
+        }
+        mutex.withLock {
+            nativeLock.withLock {
+                if (closed) return@withContext (612 to 792)
+                synchronized(pageSizeCache) {
+                    pageSizeCache[safeIndex]?.let { return@withContext it }
+                }
+                runCatching {
+                    renderer.openPage(safeIndex).use { page ->
+                        val size = page.width.coerceAtLeast(1) to page.height.coerceAtLeast(1)
+                        synchronized(pageSizeCache) { pageSizeCache[safeIndex] = size }
+                        size
+                    }
+                }.getOrDefault(612 to 792)
+            }
+        }
+    }
+
+    /**
+     * Renders a lightweight page thumbnail for the PDF thumbnail navigation sheet.
+     */
+    suspend fun renderThumbnail(pageIndex: Int, targetWidthPx: Int = 220): Result<Bitmap> = withContext(Dispatchers.IO) {
+        val safeIndex = PdfRenderMath.clampPageIndex(pageIndex, pageCount)
+        thumbCache.get(safeIndex)?.takeIf { !it.isRecycled }?.let { cached ->
+            return@withContext Result.success(cached)
+        }
+        mutex.withLock {
+            nativeLock.withLock {
+                if (closed) return@withContext Result.failure(ClosedPdfSessionException())
+                try {
+                    renderer.openPage(safeIndex).use { page ->
+                        val dims = PdfRenderMath.calculateRenderDimensions(
+                            page.width.coerceAtLeast(1),
+                            page.height.coerceAtLeast(1),
+                            targetWidthPx.coerceIn(120, 360)
+                        )
+                        val bmp = Bitmap.createBitmap(dims.widthPx, dims.heightPx, Bitmap.Config.ARGB_8888)
+                        bmp.eraseColor(Color.WHITE)
+                        page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        synchronized(pageSizeCache) {
+                            pageSizeCache[safeIndex] = page.width.coerceAtLeast(1) to page.height.coerceAtLeast(1)
+                        }
+                        thumbCache.put(safeIndex, bmp)
+                        Result.success(bmp)
+                    }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    Result.failure(t)
+                }
+            }
+        }
+    }
 
     suspend fun renderPage(pageIndex: Int, targetWidthPx: Int): Result<Bitmap> = withContext(Dispatchers.IO) {
         mutex.withLock {
@@ -225,6 +289,7 @@ class PdfDocumentSession(
                         if (pageW <= 0 || pageH <= 0) {
                             throw IllegalArgumentException("Invalid PDF page dimensions: ${pageW}x${pageH}")
                         }
+                        synchronized(pageSizeCache) { pageSizeCache[safeIndex] = pageW to pageH }
 
                         var tryWidth = clampedWidth
                         var lastOom: OutOfMemoryError? = null
@@ -269,6 +334,7 @@ class PdfDocumentSession(
         if (closed) return
         closed = true
         runCatching { pageCache.evictAll() }
+        runCatching { thumbCache.evictAll() }
         if (nativeLock.tryLock()) {
             try {
                 runCatching { renderer.close() }

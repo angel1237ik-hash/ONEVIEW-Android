@@ -16,6 +16,7 @@ import {
   Loader2,
   Search,
   X,
+  ArrowRight,
 } from 'lucide-react';
 import {CATEGORY_META, type DocumentCategory, type DocumentRecord} from '../../core/models';
 import {formatFileSize, formatRelativeDate} from '../../core/formatters';
@@ -30,12 +31,12 @@ export function OneViewMark({size = 32}: {size?: number}) {
       aria-hidden="true"
       className="shrink-0"
     >
-      <rect width="40" height="40" rx="11" fill="#3478F6" />
+      <rect width="40" height="40" rx="11" fill="var(--ov-accent)" />
       <rect x="10" y="9" width="15" height="19" rx="3.5" fill="white" fillOpacity="0.45" />
       <rect x="15" y="12" width="15" height="19" rx="3.5" fill="white" />
-      <rect x="18.5" y="17.5" width="8" height="2" rx="1" fill="#3478F6" />
+      <rect x="18.5" y="17.5" width="8" height="2" rx="1" fill="var(--ov-accent)" />
       <rect x="18.5" y="21.5" width="6" height="2" rx="1" fill="#8B5CF6" />
-      <rect x="18.5" y="25.5" width="4.5" height="2" rx="1" fill="#3478F6" fillOpacity="0.65" />
+      <rect x="18.5" y="25.5" width="4.5" height="2" rx="1" fill="var(--ov-accent)" fillOpacity="0.6" />
     </svg>
   );
 }
@@ -86,10 +87,10 @@ export function OneViewSearchBar({
   autoFocus?: boolean;
 }) {
   return (
-    <label className="relative flex items-center w-full">
+    <label className="relative flex items-center w-full group">
       <Search
         size={18}
-        className="pointer-events-none absolute left-4 text-[var(--ov-muted)]"
+        className="pointer-events-none absolute left-4 text-[var(--ov-muted)] group-focus-within:text-[var(--ov-accent)] transition-colors"
         strokeWidth={1.9}
       />
       <input
@@ -98,14 +99,14 @@ export function OneViewSearchBar({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         autoFocus={autoFocus}
-        className="w-full h-12 rounded-2xl bg-[var(--ov-surface)] border border-[var(--ov-divider)] pl-11 pr-10 text-[15px] text-[var(--ov-text)] placeholder:text-[var(--ov-muted)] focus:outline-none focus:border-[var(--ov-accent)] transition-colors"
+        className="w-full h-12 rounded-2xl bg-[var(--ov-surface)] border border-[var(--ov-divider)] pl-11 pr-10 text-[15px] text-[var(--ov-text)] placeholder:text-[var(--ov-muted)] focus:outline-none focus:border-[var(--ov-accent)] focus:ring-3 focus:ring-[var(--ov-accent-soft)] transition-all shadow-[var(--ov-shadow-sm)]"
       />
       {value && (
         <button
           type="button"
           onClick={() => onChange('')}
           aria-label="Clear search"
-          className="absolute right-2 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-[var(--ov-muted)] hover:text-[var(--ov-text)]"
+          className="absolute right-2 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl text-[var(--ov-muted)] hover:text-[var(--ov-text)] hover:bg-[var(--ov-elevated)] transition-colors"
         >
           <X size={16} />
         </button>
@@ -116,25 +117,38 @@ export function OneViewSearchBar({
 
 export function OneViewSectionHeader({
   title,
+  subtitle,
   actionLabel,
   onAction,
+  headingLevel = 'h2',
 }: {
   title: string;
+  subtitle?: string;
   actionLabel?: string;
   onAction?: () => void;
+  headingLevel?: 'h2' | 'h3';
 }) {
+  const Heading = headingLevel;
   return (
-    <div className="flex items-center justify-between gap-4 mb-3">
-      <h2 className="text-[17px] font-semibold tracking-tight text-[var(--ov-text)]">
-        {title}
-      </h2>
+    <div className="flex items-end justify-between gap-4 mb-5">
+      <div className="min-w-0">
+        <Heading className="text-[22px] sm:text-[26px] font-bold tracking-tight text-[var(--ov-text)] leading-tight ov-balance">
+          {title}
+        </Heading>
+        {subtitle && (
+          <p className="mt-1.5 text-[14px] text-[var(--ov-muted)] leading-relaxed max-w-2xl">
+            {subtitle}
+          </p>
+        )}
+      </div>
       {actionLabel && onAction && (
         <button
           type="button"
           onClick={onAction}
-          className="text-[13px] font-medium text-[var(--ov-accent)] hover:opacity-80 whitespace-nowrap shrink-0 min-h-[36px] px-1 transition-opacity"
+          className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--ov-accent)] hover:opacity-80 whitespace-nowrap shrink-0 min-h-[36px] px-1 transition-opacity"
         >
-          {actionLabel}
+          <span>{actionLabel}</span>
+          <ArrowRight size={14} strokeWidth={2.2} />
         </button>
       )}
     </div>
@@ -172,23 +186,23 @@ export function OneViewFileRow({
           onOpen();
         }
       }}
-      className={`group flex items-center gap-3.5 w-full rounded-2xl bg-[var(--ov-surface)] border border-[var(--ov-divider)] hover:bg-[var(--ov-elevated)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ov-accent)] ${
-        compact ? 'px-3.5 py-2.5' : 'px-4 py-3'
+      className={`group ov-card ov-card-interactive flex items-center gap-3.5 w-full rounded-2xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ov-accent)] ${
+        compact ? 'px-3.5 py-2.5' : 'px-4 py-3.5'
       }`}
     >
       <div
-        className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
+        className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105"
         style={{backgroundColor: meta.bgTint}}
       >
         <CategoryIcon category={doc.category} size={20} />
       </div>
 
       <div className="min-w-0 flex-1">
-        <div className="text-[15px] font-medium text-[var(--ov-text)] truncate">
+        <div className="text-[15px] font-semibold text-[var(--ov-text)] truncate group-hover:text-[var(--ov-accent)] transition-colors">
           {doc.name}
         </div>
-        <div className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[var(--ov-muted)] tabular-nums truncate">
-          <span>{extLabel}</span>
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-[var(--ov-muted)] tabular-nums">
+          <span className="font-mono font-medium text-[var(--ov-text)]/75">{extLabel}</span>
           <span aria-hidden="true">·</span>
           <span>{formatRelativeDate(doc.lastOpenedAt)}</span>
           <span aria-hidden="true">·</span>
@@ -202,7 +216,7 @@ export function OneViewFileRow({
           {doc.capabilityLevel === 0 && (
             <>
               <span aria-hidden="true">·</span>
-              <span>Preview unavailable</span>
+              <span className="text-[var(--color-ov-warning)]">Preview unavailable</span>
             </>
           )}
         </div>
@@ -217,7 +231,7 @@ export function OneViewFileRow({
             className={`min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl transition-colors ${
               doc.isFavorite
                 ? 'text-[var(--ov-accent)]'
-                : 'text-[var(--ov-muted)] opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-[var(--ov-text)]'
+                : 'text-[var(--ov-muted)] sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 hover:text-[var(--ov-text)] hover:bg-[var(--ov-elevated)]'
             }`}
           >
             <Star size={17} fill={doc.isFavorite ? 'currentColor' : 'none'} strokeWidth={1.9} />
@@ -227,7 +241,7 @@ export function OneViewFileRow({
           type="button"
           onClick={onMenu}
           aria-label={`Actions for ${doc.name}`}
-          className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-[var(--ov-muted)] hover:text-[var(--ov-text)] hover:bg-[var(--ov-bg)] transition-colors"
+          className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-[var(--ov-muted)] hover:text-[var(--ov-text)] hover:bg-[var(--ov-elevated)] transition-colors"
         >
           <MoreVertical size={17} />
         </button>
@@ -250,19 +264,19 @@ export function OneViewEmptyState({
   onAction?: () => void;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center text-center py-12 px-6 rounded-2xl bg-[var(--ov-surface)] border border-[var(--ov-divider)]">
-      <div className="w-12 h-12 rounded-2xl bg-[var(--ov-elevated)] flex items-center justify-center text-[var(--ov-muted)] mb-4">
+    <div className="ov-card flex flex-col items-center justify-center text-center py-12 px-6 rounded-2xl border-dashed">
+      <div className="w-12 h-12 rounded-2xl bg-[var(--ov-accent-soft)] flex items-center justify-center text-[var(--ov-accent)] mb-4">
         {icon}
       </div>
       <h3 className="text-[16px] font-semibold text-[var(--ov-text)]">{title}</h3>
-      <p className="mt-1.5 text-[14px] text-[var(--ov-muted)] max-w-sm leading-relaxed">
+      <p className="mt-1.5 text-[14px] text-[var(--ov-muted)] max-w-md leading-relaxed">
         {description}
       </p>
       {actionLabel && onAction && (
         <button
           type="button"
           onClick={onAction}
-          className="mt-5 h-11 px-5 rounded-xl bg-[var(--ov-accent)] text-white text-[14px] font-medium hover:opacity-90 transition-opacity whitespace-nowrap"
+          className="mt-5 h-11 px-5 rounded-xl bg-[var(--ov-accent)] text-white text-[14px] font-semibold hover:opacity-92 active:scale-[0.985] transition-all whitespace-nowrap shadow-[var(--ov-shadow-sm)]"
         >
           {actionLabel}
         </button>
@@ -310,7 +324,7 @@ export function OneViewErrorState({
             <button
               type="button"
               onClick={onPrimary}
-              className="h-11 px-5 rounded-xl bg-[var(--ov-accent)] text-white text-[14px] font-medium hover:opacity-90 transition-opacity whitespace-nowrap"
+              className="h-11 px-5 rounded-xl bg-[var(--ov-accent)] text-white text-[14px] font-semibold hover:opacity-90 transition-opacity whitespace-nowrap"
             >
               {primaryLabel}
             </button>
@@ -351,7 +365,7 @@ export function OneViewDialog({
       aria-label={title}
     >
       <div
-        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[var(--ov-surface)] border border-[var(--ov-divider)] overflow-hidden"
+        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[var(--ov-surface)] border border-[var(--ov-divider)] shadow-[var(--ov-shadow-md)] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--ov-divider)]">
@@ -362,7 +376,7 @@ export function OneViewDialog({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-[var(--ov-muted)] hover:text-[var(--ov-text)] hover:bg-[var(--ov-elevated)]"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-[var(--ov-muted)] hover:text-[var(--ov-text)] hover:bg-[var(--ov-elevated)] transition-colors"
           >
             <X size={18} />
           </button>

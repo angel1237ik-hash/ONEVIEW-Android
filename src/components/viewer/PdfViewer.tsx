@@ -271,7 +271,7 @@ export function PdfViewer({
             </button>
           </form>
           {searchHits.length > 0 && (
-            <div className="mt-2 max-w-2xl mx-auto flex gap-2 overflow-x-auto pb-1">
+            <div className="mt-2 max-w-2xl mx-auto flex flex-wrap gap-2">
               {searchHits.slice(0, 12).map((hit, idx) => (
                 <button
                   key={`${hit.page}-${idx}`}
@@ -280,7 +280,7 @@ export function PdfViewer({
                   className={`px-3 py-1.5 rounded-lg text-[12px] whitespace-nowrap border transition-colors ${
                     hit.page === currentPage
                       ? 'bg-[var(--ov-accent)] text-white border-transparent'
-                      : 'bg-[var(--ov-bg)] text-[var(--ov-text)] border-[var(--ov-divider)]'
+                      : 'bg-[var(--ov-bg)] text-[var(--ov-text)] border-[var(--ov-divider)] hover:border-[var(--ov-divider-strong)]'
                   }`}
                 >
                   Page {hit.page}

@@ -132,8 +132,8 @@ export function OfflineIndicator() {
   if (isOnline) return null;
 
   return (
-    <div className="fixed bottom-20 md:bottom-5 left-4 z-50 flex items-center gap-2 rounded-xl bg-[var(--ov-elevated)] border border-[var(--ov-divider)] px-3.5 py-2 text-[12px] font-medium text-[var(--ov-text)]">
-      <WifiOff size={14} className="text-[#F59E0B]" />
+    <div className="fixed bottom-4 left-4 z-50 flex items-center gap-2 rounded-xl bg-[var(--ov-surface)] border border-[var(--ov-divider)] shadow-[var(--ov-shadow-md)] px-3.5 py-2.5 text-[12px] font-medium text-[var(--ov-text)]">
+      <WifiOff size={14} className="text-[var(--color-ov-warning)] shrink-0" />
       <span>Offline mode — local files remain available.</span>
     </div>
   );

@@ -15,7 +15,7 @@ function renderSafeMarkdown(source: string): React.ReactNode[] {
     nodes.push(
       <pre
         key={`code-${idx}`}
-        className="my-3 p-4 rounded-xl bg-[var(--ov-elevated)] border border-[var(--ov-divider)] overflow-x-auto text-[13px] font-mono leading-relaxed text-[var(--ov-text)]"
+        className="my-3 p-4 rounded-xl bg-[var(--ov-elevated)] border border-[var(--ov-divider)] whitespace-pre-wrap break-words text-[13px] font-mono leading-relaxed text-[var(--ov-text)]"
       >
         <code>{codeLines.join('\n')}</code>
       </pre>

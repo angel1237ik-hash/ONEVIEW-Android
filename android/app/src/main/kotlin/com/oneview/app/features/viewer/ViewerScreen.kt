@@ -1,9 +1,7 @@
 package com.oneview.app.features.viewer
 
-import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -32,11 +30,14 @@ import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.FitScreen
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Numbers
 import androidx.compose.material.icons.outlined.RotateRight
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SpeakerNotes
@@ -45,7 +46,6 @@ import androidx.compose.material.icons.outlined.TextDecrease
 import androidx.compose.material.icons.outlined.TextIncrease
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.WrapText
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,7 +57,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -72,19 +71,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.oneview.app.OneViewApplication
 import com.oneview.app.core.database.RecentDocumentEntity
@@ -93,6 +89,7 @@ import com.oneview.app.core.designsystem.OneViewButton
 import com.oneview.app.core.designsystem.OneViewErrorState
 import com.oneview.app.core.designsystem.OneViewLoadingIndicator
 import com.oneview.app.core.document.DocumentSession
+import com.oneview.app.core.io.SafeZipReader
 import com.oneview.app.core.model.DocumentError
 import com.oneview.app.core.model.DocumentMetadata
 import com.oneview.app.core.model.LoadResult
@@ -103,11 +100,33 @@ import com.oneview.app.engines.image.ImageDocumentSession
 import com.oneview.app.engines.office.OfficeDocumentSession
 import com.oneview.app.engines.office.ParsedOfficeDocument
 import com.oneview.app.engines.pdf.PdfDocumentSession
+import com.oneview.app.engines.structured.ReaderTheme
 import com.oneview.app.engines.text.TextDocumentSession
 import com.oneview.app.engines.web.RichWebDocumentSession
 import com.oneview.app.engines.web.RichWebKind
+import com.oneview.app.features.viewer.viewers.ArchiveViewer
+import com.oneview.app.features.viewer.viewers.DocumentDetailsDialog
+import com.oneview.app.features.viewer.viewers.EbookViewer
+import com.oneview.app.features.viewer.viewers.EpubTocDialog
+import com.oneview.app.features.viewer.viewers.JsonTreeViewer
+import com.oneview.app.features.viewer.viewers.OfficeRichDocumentViewer
+import com.oneview.app.features.viewer.viewers.PageJumpDialog
+import com.oneview.app.features.viewer.viewers.PdfContinuousViewer
+import com.oneview.app.features.viewer.viewers.PdfThumbnailDialog
+import com.oneview.app.features.viewer.viewers.PlainTextViewer
+import com.oneview.app.features.viewer.viewers.PresentationViewer
+import com.oneview.app.features.viewer.viewers.RichWebDocumentViewer
+import com.oneview.app.features.viewer.viewers.SlideThumbnailDialog
+import com.oneview.app.features.viewer.viewers.SpeakerNotesDialog
+import com.oneview.app.features.viewer.viewers.SpreadsheetViewer
+import com.oneview.app.features.viewer.viewers.XmlTreeViewer
 import kotlinx.coroutines.launch
 
+/**
+ * Modular viewer orchestrator that manages document loading, Room reading-position persistence,
+ * PDF password unlock (API 35+), immersive full-screen mode, top/bottom contextual chrome,
+ * and delegates rendering to format-specific viewer composables under viewer/viewers/.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ViewerScreen(
@@ -121,7 +140,7 @@ fun ViewerScreen(
 ) {
     val scope = rememberCoroutineScope()
     val extra = LocalOneViewColors.current
-    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val isDarkSystem = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
     var loadState by remember(uri) { mutableStateOf<LoadResult<RoutedDocument>>(LoadResult.Loading) }
     var activeSession by remember(uri) { mutableStateOf<DocumentSession?>(null) }
@@ -131,11 +150,9 @@ fun ViewerScreen(
     var offsetX by remember(uri) { mutableFloatStateOf(0f) }
     var offsetY by remember(uri) { mutableFloatStateOf(0f) }
     var rotation by remember(uri) { mutableFloatStateOf(0f) }
-    var pdfBitmap by remember(uri) { mutableStateOf<Bitmap?>(null) }
-    var pdfRenderError by remember(uri) { mutableStateOf(false) }
-    var pdfRenderErrorMessage by remember(uri) { mutableStateOf<String?>(null) }
+    var fitToWidth by remember(uri) { mutableStateOf(true) }
     var imageLoadError by remember(uri) { mutableStateOf(false) }
-    var renderRetryNonce by remember(uri) { mutableIntStateOf(0) }
+
     var isFavorite by remember(uri) { mutableStateOf(false) }
     var immersive by remember(uri) { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -144,22 +161,28 @@ fun ViewerScreen(
     var passwordInput by remember(uri) { mutableStateOf("") }
     var passwordAttempt by remember(uri) { mutableStateOf<String?>(null) }
     var passwordAttemptNonce by remember(uri) { mutableIntStateOf(0) }
+
     var textSizeSp by remember { mutableFloatStateOf(15f) }
     var wordWrap by remember { mutableStateOf(true) }
+    var showLineNumbers by remember { mutableStateOf(false) }
+    var readerTheme by remember(isDarkSystem) {
+        mutableStateOf(if (isDarkSystem) ReaderTheme.DARK else ReaderTheme.LIGHT)
+    }
     var searchOpen by remember(uri) { mutableStateOf(false) }
     var searchQuery by remember(uri) { mutableStateOf("") }
     var findNextNonce by remember(uri) { mutableIntStateOf(0) }
     var showRawSource by remember(uri) { mutableStateOf(false) }
     var showCsvAsTable by remember(uri) { mutableStateOf(true) }
+    var comicMode by remember(uri) { mutableStateOf(true) }
+
     var epubTocOpen by remember(uri) { mutableStateOf(false) }
     var speakerNotesOpen by remember(uri) { mutableStateOf(false) }
     var pageJumpOpen by remember(uri) { mutableStateOf(false) }
+    var pdfThumbsOpen by remember(uri) { mutableStateOf(false) }
+    var slideThumbsOpen by remember(uri) { mutableStateOf(false) }
 
     LaunchedEffect(uri, passwordAttemptNonce) {
         loadState = LoadResult.Loading
-        pdfBitmap = null
-        pdfRenderError = false
-        pdfRenderErrorMessage = null
         imageLoadError = false
         offsetX = 0f
         offsetY = 0f
@@ -174,7 +197,8 @@ fun ViewerScreen(
                 metadata = routed.metadata
                 currentPage = (previous?.lastPageIndex ?: 0)
                     .coerceIn(0, (routed.session.pageCount - 1).coerceAtLeast(0))
-                scale = previous?.lastZoom ?: 1f
+                scale = (previous?.lastZoom ?: 1f).coerceIn(1f, 3.5f)
+                comicMode = routed.metadata.extension.equals("cbz", ignoreCase = true)
                 app.database.recentDocumentDao().upsert(
                     RecentDocumentEntity(
                         uriString = uri.toString(),
@@ -205,13 +229,8 @@ fun ViewerScreen(
         onDispose { sessionToDispose?.close() }
     }
 
-    // Persist reading position for paged formats (PDF, EPUB chapters, PPTX/ODP slides, XLSX/ODS sheets)
     LaunchedEffect(activeSession, currentPage) {
         val session = activeSession ?: return@LaunchedEffect
-        if (session is PdfDocumentSession) {
-            offsetX = 0f
-            offsetY = 0f
-        }
         if (rememberPosition && session.pageCount > 1) {
             app.database.recentDocumentDao().updateReadingPosition(
                 uriString = uri.toString(),
@@ -220,30 +239,6 @@ fun ViewerScreen(
                 zoom = scale
             )
         }
-    }
-
-    LaunchedEffect(activeSession, currentPage, renderRetryNonce) {
-        val pdfSession = activeSession as? PdfDocumentSession ?: return@LaunchedEffect
-        pdfRenderError = false
-        pdfRenderErrorMessage = null
-        val renderResult = pdfSession.renderPage(currentPage, targetWidthPx = 1440)
-        // Ignore stale completions if user already switched documents
-        if (activeSession !== pdfSession) return@LaunchedEffect
-        renderResult
-            .onSuccess { bmp -> pdfBitmap = bmp }
-            .onFailure { err ->
-                if (err is kotlinx.coroutines.CancellationException ||
-                    err is com.oneview.app.engines.pdf.ClosedPdfSessionException
-                ) {
-                    return@onFailure
-                }
-                pdfBitmap = null
-                pdfRenderError = true
-                pdfRenderErrorMessage = when (err) {
-                    is OutOfMemoryError -> "Not enough memory to render page ${currentPage + 1}. Try closing background apps or retrying."
-                    else -> "ONEVIEW could not render page ${currentPage + 1} (${err.javaClass.simpleName})."
-                }
-            }
     }
 
     val title = metadata?.displayName ?: "Document"
@@ -290,10 +285,7 @@ fun ViewerScreen(
                                 )
                             }
                             IconButton(onClick = { immersive = true }) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Fullscreen,
-                                    contentDescription = "Hide controls"
-                                )
+                                Icon(Icons.Outlined.Fullscreen, contentDescription = "Hide controls")
                             }
                         }
                         Box {
@@ -324,287 +316,41 @@ fun ViewerScreen(
         },
         bottomBar = {
             if (!immersive) {
-                when (val session = activeSession) {
-                    is PdfDocumentSession -> {
-                        Surface(tonalElevation = 2.dp, color = MaterialTheme.colorScheme.surface) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                IconButton(enabled = currentPage > 0, onClick = { currentPage-- }) {
-                                    Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous page")
-                                }
-                                Text(
-                                    text = "${currentPage + 1} / ${session.pageCount}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier
-                                        .semantics {
-                                            contentDescription = "Page ${currentPage + 1} of ${session.pageCount}. Tap to jump to a page."
-                                        }
-                                        .clickable(enabled = session.pageCount > 1) { pageJumpOpen = true }
-                                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                                )
-                                Row {
-                                    IconButton(onClick = {
-                                        scale = 1f; offsetX = 0f; offsetY = 0f
-                                    }) {
-                                        Icon(Icons.Outlined.FitScreen, contentDescription = "Fit page")
-                                    }
-                                    IconButton(enabled = currentPage < session.pageCount - 1, onClick = { currentPage++ }) {
-                                        Icon(Icons.Outlined.ChevronRight, contentDescription = "Next page")
-                                    }
-                                }
-                            }
-                        }
+                ViewerBottomBar(
+                    session = activeSession,
+                    currentPage = currentPage,
+                    onPageChange = { currentPage = it },
+                    fitToWidth = fitToWidth,
+                    onToggleFitToWidth = {
+                        fitToWidth = !fitToWidth
+                        scale = 1f; offsetX = 0f; offsetY = 0f
+                    },
+                    onOpenPdfThumbs = { pdfThumbsOpen = true },
+                    onOpenSlideThumbs = { slideThumbsOpen = true },
+                    onOpenPageJump = { pageJumpOpen = true },
+                    onOpenEpubToc = { epubTocOpen = true },
+                    onOpenSpeakerNotes = { speakerNotesOpen = true },
+                    epubOptionsOpen = epubOptionsOpen,
+                    onEpubOptionsChange = { epubOptionsOpen = it },
+                    searchOpen = searchOpen,
+                    onToggleSearch = { searchOpen = !searchOpen },
+                    showRawSource = showRawSource,
+                    onToggleRawSource = { showRawSource = !showRawSource },
+                    showCsvAsTable = showCsvAsTable,
+                    onToggleCsvAsTable = { showCsvAsTable = !showCsvAsTable },
+                    showLineNumbers = showLineNumbers,
+                    onToggleLineNumbers = { showLineNumbers = !showLineNumbers },
+                    comicMode = comicMode,
+                    onToggleComicMode = { comicMode = !comicMode },
+                    wordWrap = wordWrap,
+                    onToggleWordWrap = { wordWrap = !wordWrap },
+                    textSizeSp = textSizeSp,
+                    onChangeTextSize = { textSizeSp = it },
+                    onRotateImage = { rotation = (rotation + 90f) % 360f },
+                    onResetImageTransform = {
+                        scale = 1f; offsetX = 0f; offsetY = 0f; rotation = 0f
                     }
-                    is TextDocumentSession -> {
-                        Surface(tonalElevation = 2.dp, color = MaterialTheme.colorScheme.surface) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                IconButton(onClick = { searchOpen = !searchOpen }) {
-                                    Icon(Icons.Outlined.Search, contentDescription = "Search text")
-                                }
-                                if (session.tableData != null) {
-                                    IconButton(onClick = { showCsvAsTable = !showCsvAsTable }) {
-                                        Icon(
-                                            imageVector = if (showCsvAsTable) Icons.Outlined.Code else Icons.Outlined.TableChart,
-                                            contentDescription = if (showCsvAsTable) "View raw source" else "View as table"
-                                        )
-                                    }
-                                }
-                                IconButton(onClick = { textSizeSp = (textSizeSp - 2f).coerceAtLeast(11f) }) {
-                                    Icon(Icons.Outlined.TextDecrease, contentDescription = "Smaller text")
-                                }
-                                IconButton(onClick = { textSizeSp = (textSizeSp + 2f).coerceAtMost(24f) }) {
-                                    Icon(Icons.Outlined.TextIncrease, contentDescription = "Larger text")
-                                }
-                                if (session.tableData == null || !showCsvAsTable) {
-                                    IconButton(onClick = { wordWrap = !wordWrap }) {
-                                        Icon(Icons.Outlined.WrapText, contentDescription = "Toggle wrap")
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    is RichWebDocumentSession -> {
-                        Surface(tonalElevation = 2.dp, color = MaterialTheme.colorScheme.surface) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                IconButton(onClick = { showRawSource = !showRawSource }) {
-                                    Icon(
-                                        imageVector = if (showRawSource) Icons.Outlined.Visibility else Icons.Outlined.Code,
-                                        contentDescription = if (showRawSource) "Show rendered view" else "Show source"
-                                    )
-                                }
-                                if (session.kind != RichWebKind.SVG || showRawSource) {
-                                    IconButton(onClick = { textSizeSp = (textSizeSp - 2f).coerceAtLeast(11f) }) {
-                                        Icon(Icons.Outlined.TextDecrease, contentDescription = "Smaller text")
-                                    }
-                                    IconButton(onClick = { textSizeSp = (textSizeSp + 2f).coerceAtMost(24f) }) {
-                                        Icon(Icons.Outlined.TextIncrease, contentDescription = "Larger text")
-                                    }
-                                }
-                                IconButton(onClick = { searchOpen = !searchOpen }) {
-                                    Icon(Icons.Outlined.Search, contentDescription = if (showRawSource) "Search source" else "Find in document")
-                                }
-                            }
-                        }
-                    }
-                    is EpubDocumentSession -> {
-                        Surface(tonalElevation = 2.dp, color = MaterialTheme.colorScheme.surface) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(onClick = { epubTocOpen = true }) {
-                                        Icon(Icons.AutoMirrored.Outlined.FormatListBulleted, contentDescription = "Table of contents")
-                                    }
-                                    IconButton(enabled = currentPage > 0, onClick = { currentPage-- }) {
-                                        Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous chapter")
-                                    }
-                                }
-                                Text(
-                                    text = "Ch ${currentPage + 1} / ${session.pageCount}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier
-                                        .semantics {
-                                            contentDescription = "Chapter ${currentPage + 1} of ${session.pageCount}. Tap to jump to a chapter."
-                                        }
-                                        .clickable(enabled = session.pageCount > 1) { pageJumpOpen = true }
-                                        .padding(horizontal = 8.dp, vertical = 12.dp)
-                                )
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(enabled = currentPage < session.pageCount - 1, onClick = { currentPage++ }) {
-                                        Icon(Icons.Outlined.ChevronRight, contentDescription = "Next chapter")
-                                    }
-                                    Box {
-                                        IconButton(onClick = { epubOptionsOpen = true }) {
-                                            Icon(Icons.Outlined.MoreVert, contentDescription = "Reading and search options")
-                                        }
-                                        DropdownMenu(
-                                            expanded = epubOptionsOpen,
-                                            onDismissRequest = { epubOptionsOpen = false }
-                                        ) {
-                                            DropdownMenuItem(
-                                                text = { Text(if (searchOpen) "Hide search" else "Find in chapter") },
-                                                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                                                onClick = {
-                                                    epubOptionsOpen = false
-                                                    searchOpen = !searchOpen
-                                                }
-                                            )
-                                            DropdownMenuItem(
-                                                text = { Text("Smaller text") },
-                                                leadingIcon = { Icon(Icons.Outlined.TextDecrease, contentDescription = null) },
-                                                enabled = textSizeSp > 12f,
-                                                onClick = {
-                                                    textSizeSp = (textSizeSp - 2f).coerceAtLeast(12f)
-                                                }
-                                            )
-                                            DropdownMenuItem(
-                                                text = { Text("Larger text") },
-                                                leadingIcon = { Icon(Icons.Outlined.TextIncrease, contentDescription = null) },
-                                                enabled = textSizeSp < 26f,
-                                                onClick = {
-                                                    textSizeSp = (textSizeSp + 2f).coerceAtMost(26f)
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    is OfficeDocumentSession -> {
-                        Surface(tonalElevation = 2.dp, color = MaterialTheme.colorScheme.surface) {
-                            when (val doc = session.document) {
-                                is ParsedOfficeDocument.Deck -> {
-                                    val slide = doc.slides.getOrNull(currentPage)
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        IconButton(enabled = currentPage > 0, onClick = { currentPage-- }) {
-                                            Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous slide")
-                                        }
-                                        Text(
-                                            text = "Slide ${currentPage + 1} / ${session.pageCount}",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            modifier = Modifier
-                                                .semantics {
-                                                    contentDescription = "Slide ${currentPage + 1} of ${session.pageCount}. Tap to jump to a slide."
-                                                }
-                                                .clickable(enabled = session.pageCount > 1) { pageJumpOpen = true }
-                                                .padding(horizontal = 12.dp, vertical = 12.dp)
-                                        )
-                                        Row {
-                                            if (!slide?.speakerNotes.isNullOrBlank()) {
-                                                IconButton(onClick = { speakerNotesOpen = true }) {
-                                                    Icon(Icons.Outlined.SpeakerNotes, contentDescription = "Speaker notes")
-                                                }
-                                            }
-                                            IconButton(enabled = currentPage < session.pageCount - 1, onClick = { currentPage++ }) {
-                                                Icon(Icons.Outlined.ChevronRight, contentDescription = "Next slide")
-                                            }
-                                        }
-                                    }
-                                }
-                                is ParsedOfficeDocument.Workbook -> {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                                        horizontalArrangement = Arrangement.SpaceEvenly,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        IconButton(onClick = { searchOpen = !searchOpen }) {
-                                            Icon(Icons.Outlined.Search, contentDescription = "Filter rows")
-                                        }
-                                        Text("${doc.sheets.size} sheet${if (doc.sheets.size == 1) "" else "s"}", style = MaterialTheme.typography.bodySmall, color = extra.secondaryText)
-                                    }
-                                }
-                                is ParsedOfficeDocument.RichHtml -> {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                                        horizontalArrangement = Arrangement.SpaceEvenly,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        IconButton(onClick = { searchOpen = !searchOpen }) {
-                                            Icon(Icons.Outlined.Search, contentDescription = "Find in document")
-                                        }
-                                        IconButton(onClick = { textSizeSp = (textSizeSp - 2f).coerceAtLeast(12f) }) {
-                                            Icon(Icons.Outlined.TextDecrease, contentDescription = "Smaller text")
-                                        }
-                                        IconButton(onClick = { textSizeSp = (textSizeSp + 2f).coerceAtMost(24f) }) {
-                                            Icon(Icons.Outlined.TextIncrease, contentDescription = "Larger text")
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    is ArchiveDocumentSession -> {
-                        Surface(tonalElevation = 2.dp, color = MaterialTheme.colorScheme.surface) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                IconButton(onClick = { searchOpen = !searchOpen }) {
-                                    Icon(Icons.Outlined.Search, contentDescription = "Search archive")
-                                }
-                                Text("${session.listing.entries.size} entries", style = MaterialTheme.typography.bodySmall, color = extra.secondaryText)
-                            }
-                        }
-                    }
-                    is ImageDocumentSession -> {
-                        Surface(tonalElevation = 2.dp, color = MaterialTheme.colorScheme.surface) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                IconButton(onClick = { rotation = (rotation + 90f) % 360f }) {
-                                    Icon(Icons.Outlined.RotateRight, contentDescription = "Rotate image")
-                                }
-                                IconButton(onClick = {
-                                    scale = 1f; offsetX = 0f; offsetY = 0f; rotation = 0f
-                                }) {
-                                    Icon(Icons.Outlined.FitScreen, contentDescription = "Fit to screen")
-                                }
-                            }
-                        }
-                    }
-                    else -> Unit
-                }
+                )
             }
         }
     ) { padding ->
@@ -621,363 +367,183 @@ fun ViewerScreen(
                 is LoadResult.Failure -> {
                     val err = state.error
                     when {
-                        err is DocumentError.PermissionDenied -> {
-                            OneViewErrorState(
-                                title = err.userTitle,
-                                message = err.userMessage,
-                                primaryLabel = "Open file again",
-                                onPrimary = onOpenPicker,
-                                secondaryLabel = "Remove from history",
-                                onSecondary = onRemoveFromHistory
-                            )
-                        }
+                        err is DocumentError.PermissionDenied -> OneViewErrorState(
+                            title = err.userTitle,
+                            message = err.userMessage,
+                            primaryLabel = "Open file again",
+                            onPrimary = onOpenPicker,
+                            secondaryLabel = "Remove from history",
+                            onSecondary = onRemoveFromHistory
+                        )
                         (err is DocumentError.PasswordRequired || err is DocumentError.IncorrectPassword) &&
                             Build.VERSION.SDK_INT >= 35 &&
                             metadata?.extension?.equals("pdf", ignoreCase = true) == true -> {
-                            Column(
-                                modifier = Modifier
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(err.userTitle, style = MaterialTheme.typography.headlineSmall)
-                                Spacer(Modifier.height(8.dp))
-                                Text(err.userMessage, style = MaterialTheme.typography.bodyMedium, color = extra.secondaryText)
-                                Spacer(Modifier.height(16.dp))
-                                OutlinedTextField(
-                                    value = passwordInput,
-                                    onValueChange = { passwordInput = it },
-                                    label = { Text("Password") },
-                                    singleLine = true,
-                                    visualTransformation = PasswordVisualTransformation(),
-                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                                    keyboardActions = KeyboardActions(onDone = {
-                                        passwordAttempt = passwordInput
-                                        passwordAttemptNonce++
-                                    })
-                                )
-                                Spacer(Modifier.height(16.dp))
-                                OneViewButton(
-                                    text = "Unlock",
-                                    onClick = {
-                                        passwordAttempt = passwordInput
-                                        passwordAttemptNonce++
-                                    }
-                                )
-                            }
-                        }
-                        else -> {
-                            OneViewErrorState(
+                            PdfPasswordPrompt(
                                 title = err.userTitle,
                                 message = err.userMessage,
-                                primaryLabel = "Open with another app",
-                                onPrimary = { onOpenWithAnotherApp(uri, mimeForExternal) },
-                                secondaryLabel = "View file details",
-                                onSecondary = { detailsOpen = true }
+                                passwordInput = passwordInput,
+                                onPasswordChange = { passwordInput = it },
+                                onSubmit = {
+                                    passwordAttempt = passwordInput
+                                    passwordAttemptNonce++
+                                }
                             )
                         }
+                        else -> OneViewErrorState(
+                            title = err.userTitle,
+                            message = err.userMessage,
+                            primaryLabel = "Open with another app",
+                            onPrimary = { onOpenWithAnotherApp(uri, mimeForExternal) },
+                            secondaryLabel = "View file details",
+                            onSecondary = { detailsOpen = true }
+                        )
                     }
                 }
                 is LoadResult.Success -> when (val session = state.data.session) {
                     is PdfDocumentSession -> {
-                        val bmp = pdfBitmap
-                        when {
-                            pdfRenderError -> {
-                                OneViewErrorState(
-                                    title = "Page render failed",
-                                    message = pdfRenderErrorMessage ?: "ONEVIEW could not render page ${currentPage + 1} safely.",
-                                    primaryLabel = "Retry",
-                                    onPrimary = { renderRetryNonce++ },
-                                    secondaryLabel = "Open with another app",
-                                    onSecondary = { onOpenWithAnotherApp(uri, mimeForExternal) }
-                                )
-                            }
-                            bmp == null -> OneViewLoadingIndicator("Rendering page...")
-                            else -> {
-                                Image(
-                                    bitmap = bmp.asImageBitmap(),
-                                    contentDescription = "Page ${currentPage + 1}",
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(12.dp)
-                                        .pointerInput(Unit) {
-                                            detectTapGestures(
-                                                onDoubleTap = {
-                                                    if (scale > 1.1f) {
-                                                        scale = 1f; offsetX = 0f; offsetY = 0f
-                                                    } else {
-                                                        scale = 2.25f
-                                                    }
-                                                }
-                                            )
-                                        }
-                                        .pointerInput(Unit) {
-                                            detectTransformGestures { _, pan, zoom, _ ->
-                                                val newScale = (scale * zoom).coerceIn(1f, 3.5f)
-                                                scale = newScale
-                                                if (newScale > 1f) {
-                                                    val maxPanX = (size.width * (newScale - 1f)) / 2f
-                                                    val maxPanY = (size.height * (newScale - 1f)) / 2f
-                                                    offsetX = (offsetX + pan.x).coerceIn(-maxPanX, maxPanX)
-                                                    offsetY = (offsetY + pan.y).coerceIn(-maxPanY, maxPanY)
-                                                } else {
-                                                    offsetX = 0f; offsetY = 0f
-                                                }
-                                            }
-                                        }
-                                        .graphicsLayer(
-                                            scaleX = scale,
-                                            scaleY = scale,
-                                            translationX = offsetX,
-                                            translationY = offsetY
-                                        )
-                                )
-                            }
-                        }
+                        PdfContinuousViewer(
+                            session = session,
+                            currentPage = currentPage,
+                            onVisiblePageChange = { currentPage = it },
+                            fitToWidth = fitToWidth,
+                            scale = scale,
+                            offsetX = offsetX,
+                            offsetY = offsetY,
+                            onTransformChange = { newScale, newX, newY ->
+                                scale = newScale; offsetX = newX; offsetY = newY
+                            },
+                            onOpenWithAnotherApp = { onOpenWithAnotherApp(uri, mimeForExternal) }
+                        )
                     }
                     is TextDocumentSession -> {
-                        if (session.tableData != null && showCsvAsTable) {
-                            SpreadsheetTableView(
-                                sheets = listOf(session.tableData),
-                                selectedSheetIndex = 0,
-                                onSelectSheet = {},
-                                searchQuery = searchQuery,
-                                onSearchQueryChange = { searchQuery = it },
-                                showSearch = searchOpen && !immersive,
-                                fidelityNote = if (session.isTruncated) "Large file truncated to 512,000 characters before table parsing." else "Delimiter: ${session.tableData.delimiterLabel}"
-                            )
-                        } else {
-                            Column(modifier = Modifier.fillMaxSize()) {
-                                if (session.isTruncated) {
-                                    Surface(color = extra.elevatedSurface, modifier = Modifier.fillMaxWidth()) {
-                                        Text(
-                                            text = "Large text file truncated to 512,000 characters for memory safety.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = extra.secondaryText,
-                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                        )
+                        val ext = session.metadata.extension.lowercase()
+                        val isJson = ext == "json" || session.metadata.detectedMimeType == "application/json"
+                        val isXml = ext in setOf("xml", "xsl", "xsd") ||
+                            session.metadata.detectedMimeType in setOf("text/xml", "application/xml")
+                        when {
+                            session.tableData != null && showCsvAsTable -> {
+                                SpreadsheetViewer(
+                                    sheets = listOf(session.tableData),
+                                    selectedSheetIndex = 0,
+                                    onSelectSheet = {},
+                                    searchQuery = searchQuery,
+                                    onSearchQueryChange = { searchQuery = it },
+                                    showSearch = searchOpen && !immersive,
+                                    fidelityNote = if (session.isTruncated) {
+                                        "Large file truncated to 512,000 characters before table parsing."
+                                    } else {
+                                        "Delimiter: ${session.tableData.delimiterLabel}"
                                     }
-                                }
-                                if (!session.formatWarning.isNullOrBlank()) {
-                                    Surface(color = extra.elevatedSurface, modifier = Modifier.fillMaxWidth()) {
-                                        Text(
-                                            text = session.formatWarning,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = extra.secondaryText,
-                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                        )
-                                    }
-                                }
-                                if (searchOpen && !immersive) {
-                                    OutlinedTextField(
-                                        value = searchQuery,
-                                        onValueChange = { searchQuery = it },
-                                        singleLine = true,
-                                        placeholder = { Text("Search text...") },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                                    )
-                                }
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .verticalScroll(rememberScrollState())
-                                        .padding(20.dp)
-                                ) {
-                                    val baseText = session.formattedText
-                                    val displayed = remember(baseText, searchQuery) {
-                                        if (searchQuery.isBlank()) baseText
-                                        else baseText.lineSequence()
-                                            .filter { it.contains(searchQuery, ignoreCase = true) }
-                                            .joinToString("\n")
-                                            .ifEmpty { "No matching lines." }
-                                    }
-                                    Text(
-                                        text = displayed,
-                                        fontSize = textSizeSp.sp,
-                                        lineHeight = (textSizeSp * 1.45f).sp,
-                                        softWrap = wordWrap,
-                                        fontFamily = if (session.metadata.extension in setOf("json", "xml", "xsl", "xsd", "yaml", "yml", "log")) {
-                                            FontFamily.Monospace
-                                        } else {
-                                            FontFamily.SansSerif
-                                        }
-                                    )
-                                }
+                                )
+                            }
+                            isJson -> {
+                                JsonTreeViewer(
+                                    rawJson = session.text,
+                                    formattedJson = session.formattedText,
+                                    isTruncated = session.isTruncated,
+                                    formatWarning = session.formatWarning,
+                                    showRawSource = showRawSource,
+                                    showSearch = searchOpen && !immersive,
+                                    searchQuery = searchQuery,
+                                    onSearchQueryChange = { searchQuery = it },
+                                    textSizeSp = textSizeSp,
+                                    wordWrap = wordWrap
+                                )
+                            }
+                            isXml -> {
+                                XmlTreeViewer(
+                                    rawXml = session.text,
+                                    formattedXml = session.formattedText,
+                                    isTruncated = session.isTruncated,
+                                    formatWarning = session.formatWarning,
+                                    showRawSource = showRawSource,
+                                    showSearch = searchOpen && !immersive,
+                                    searchQuery = searchQuery,
+                                    onSearchQueryChange = { searchQuery = it },
+                                    textSizeSp = textSizeSp,
+                                    wordWrap = wordWrap
+                                )
+                            }
+                            else -> {
+                                PlainTextViewer(
+                                    session = session,
+                                    showLineNumbers = showLineNumbers,
+                                    showSearch = searchOpen && !immersive,
+                                    searchQuery = searchQuery,
+                                    onSearchQueryChange = { searchQuery = it },
+                                    textSizeSp = textSizeSp,
+                                    wordWrap = wordWrap
+                                )
                             }
                         }
                     }
                     is RichWebDocumentSession -> {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            if (session.isTruncated) {
-                                Surface(color = extra.elevatedSurface, modifier = Modifier.fillMaxWidth()) {
-                                    Text(
-                                        text = "Large document truncated to 1,000,000 characters for memory safety.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = extra.secondaryText,
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                    )
-                                }
-                            }
-                            if (showRawSource) {
-                                if (searchOpen && !immersive) {
-                                    OutlinedTextField(
-                                        value = searchQuery,
-                                        onValueChange = { searchQuery = it },
-                                        singleLine = true,
-                                        placeholder = { Text("Search source...") },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                                    )
-                                }
-                                val filteredSource = remember(session.rawSource, searchQuery) {
-                                    if (searchQuery.isBlank()) session.rawSource
-                                    else session.rawSource.lineSequence()
-                                        .filter { it.contains(searchQuery, ignoreCase = true) }
-                                        .joinToString("\n")
-                                        .ifEmpty { "No matching lines." }
-                                }
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .verticalScroll(rememberScrollState())
-                                        .padding(18.dp)
-                                ) {
-                                    Text(
-                                        text = filteredSource,
-                                        fontSize = textSizeSp.sp,
-                                        lineHeight = (textSizeSp * 1.45f).sp,
-                                        fontFamily = FontFamily.Monospace
-                                    )
-                                }
-                            } else {
-                                if (searchOpen && !immersive) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        OutlinedTextField(
-                                            value = searchQuery,
-                                            onValueChange = { searchQuery = it },
-                                            singleLine = true,
-                                            placeholder = { Text("Find in document...") },
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        IconButton(enabled = searchQuery.isNotBlank(), onClick = { findNextNonce++ }) {
-                                            Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Next match")
-                                        }
-                                    }
-                                }
-                                val html = remember(session, isDarkTheme, textSizeSp) {
-                                    session.buildDisplayHtml(isDarkTheme = isDarkTheme, fontSizePx = textSizeSp.toInt())
-                                }
-                                SandboxedOfflineWebView(
-                                    html = html,
-                                    findQuery = if (searchOpen) searchQuery else "",
-                                    findNextNonce = findNextNonce
-                                )
-                            }
-                        }
+                        RichWebDocumentViewer(
+                            session = session,
+                            showRawSource = showRawSource,
+                            showSearch = searchOpen && !immersive,
+                            searchQuery = searchQuery,
+                            onSearchQueryChange = { searchQuery = it },
+                            findNextNonce = findNextNonce,
+                            onFindNext = { findNextNonce++ },
+                            textSizeSp = textSizeSp,
+                            readerTheme = readerTheme,
+                            onSelectTheme = { readerTheme = it }
+                        )
                     }
                     is EpubDocumentSession -> {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            if (searchOpen && !immersive) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    OutlinedTextField(
-                                        value = searchQuery,
-                                        onValueChange = { searchQuery = it },
-                                        singleLine = true,
-                                        placeholder = { Text("Find in chapter...") },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    IconButton(enabled = searchQuery.isNotBlank(), onClick = { findNextNonce++ }) {
-                                        Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Next match")
-                                    }
-                                }
-                            }
-                            val html = remember(session, currentPage, isDarkTheme, textSizeSp) {
-                                session.renderChapterHtml(
-                                    chapterIndex = currentPage,
-                                    isDarkTheme = isDarkTheme,
-                                    fontSizePx = textSizeSp.toInt()
-                                )
-                            }
-                            SandboxedOfflineWebView(
-                                html = html,
-                                findQuery = if (searchOpen) searchQuery else "",
-                                findNextNonce = findNextNonce
+                        EbookViewer(
+                            session = session,
+                            currentChapterIndex = currentPage,
+                            readerTheme = readerTheme,
+                            onSelectTheme = { readerTheme = it },
+                            textSizeSp = textSizeSp,
+                            showSearch = searchOpen && !immersive,
+                            searchQuery = searchQuery,
+                            onSearchQueryChange = { searchQuery = it },
+                            findNextNonce = findNextNonce,
+                            onFindNext = { findNextNonce++ }
+                        )
+                    }
+                    is OfficeDocumentSession -> when (val doc = session.document) {
+                        is ParsedOfficeDocument.RichHtml -> {
+                            OfficeRichDocumentViewer(
+                                session = session,
+                                showSearch = searchOpen && !immersive,
+                                searchQuery = searchQuery,
+                                onSearchQueryChange = { searchQuery = it },
+                                findNextNonce = findNextNonce,
+                                onFindNext = { findNextNonce++ },
+                                textSizeSp = textSizeSp,
+                                readerTheme = readerTheme,
+                                onSelectTheme = { readerTheme = it }
+                            )
+                        }
+                        is ParsedOfficeDocument.Workbook -> {
+                            SpreadsheetViewer(
+                                sheets = doc.sheets,
+                                selectedSheetIndex = currentPage,
+                                onSelectSheet = { currentPage = it },
+                                searchQuery = searchQuery,
+                                onSearchQueryChange = { searchQuery = it },
+                                showSearch = searchOpen && !immersive,
+                                fidelityNote = doc.fidelityNote
+                            )
+                        }
+                        is ParsedOfficeDocument.Deck -> {
+                            PresentationViewer(
+                                session = session,
+                                deck = doc,
+                                currentSlideIndex = currentPage,
+                                onSlideChange = { currentPage = it },
+                                textSizeSp = textSizeSp
                             )
                         }
                     }
-                    is OfficeDocumentSession -> {
-                        when (val doc = session.document) {
-                            is ParsedOfficeDocument.RichHtml -> {
-                                Column(modifier = Modifier.fillMaxSize()) {
-                                    if (searchOpen && !immersive) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            OutlinedTextField(
-                                                value = searchQuery,
-                                                onValueChange = { searchQuery = it },
-                                                singleLine = true,
-                                                placeholder = { Text("Find in document...") },
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            IconButton(enabled = searchQuery.isNotBlank(), onClick = { findNextNonce++ }) {
-                                                Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Next match")
-                                            }
-                                        }
-                                    }
-                                    val html = remember(session, isDarkTheme, textSizeSp) {
-                                        session.renderHtmlDocument(isDarkTheme = isDarkTheme, fontSizePx = textSizeSp.toInt())
-                                    }
-                                    SandboxedOfflineWebView(
-                                        html = html,
-                                        findQuery = if (searchOpen) searchQuery else "",
-                                        findNextNonce = findNextNonce
-                                    )
-                                }
-                            }
-                            is ParsedOfficeDocument.Workbook -> {
-                                SpreadsheetTableView(
-                                    sheets = doc.sheets,
-                                    selectedSheetIndex = currentPage,
-                                    onSelectSheet = { currentPage = it },
-                                    searchQuery = searchQuery,
-                                    onSearchQueryChange = { searchQuery = it },
-                                    showSearch = searchOpen && !immersive,
-                                    fidelityNote = doc.fidelityNote
-                                )
-                            }
-                            is ParsedOfficeDocument.Deck -> {
-                                val html = remember(session, currentPage, isDarkTheme, textSizeSp) {
-                                    session.renderSlideHtml(
-                                        slideIndex = currentPage,
-                                        isDarkTheme = isDarkTheme,
-                                        fontSizePx = textSizeSp.toInt()
-                                    )
-                                }
-                                SandboxedOfflineWebView(html = html)
-                            }
-                        }
-                    }
                     is ArchiveDocumentSession -> {
-                        ArchiveBrowserView(
+                        ArchiveViewer(
                             session = session,
+                            comicMode = comicMode,
                             searchQuery = searchQuery,
                             onSearchQueryChange = { searchQuery = it },
                             showSearch = searchOpen && !immersive
@@ -1059,12 +625,35 @@ fun ViewerScreen(
         }
     }
 
+    // Contextual dialogs
+    if (pdfThumbsOpen) {
+        (activeSession as? PdfDocumentSession)?.let { pdf ->
+            PdfThumbnailDialog(
+                session = pdf,
+                currentPage = currentPage,
+                onSelectPage = { currentPage = it },
+                onDismiss = { pdfThumbsOpen = false }
+            )
+        }
+    }
+
+    if (slideThumbsOpen) {
+        val deck = (activeSession as? OfficeDocumentSession)?.document as? ParsedOfficeDocument.Deck
+        if (deck != null) {
+            SlideThumbnailDialog(
+                deck = deck,
+                currentSlideIndex = currentPage,
+                onSelectSlide = { currentPage = it },
+                onDismiss = { slideThumbsOpen = false }
+            )
+        }
+    }
+
     if (epubTocOpen) {
-        val epubSession = activeSession as? EpubDocumentSession
-        if (epubSession != null) {
+        (activeSession as? EpubDocumentSession)?.let { epub ->
             EpubTocDialog(
-                bookTitle = epubSession.book.title,
-                toc = epubSession.book.toc,
+                bookTitle = epub.book.title,
+                toc = epub.book.toc,
                 currentChapterIndex = currentPage,
                 onSelectChapter = { currentPage = it },
                 onDismiss = { epubTocOpen = false }
@@ -1076,15 +665,10 @@ fun ViewerScreen(
         val deck = (activeSession as? OfficeDocumentSession)?.document as? ParsedOfficeDocument.Deck
         val notes = deck?.slides?.getOrNull(currentPage)?.speakerNotes
         if (!notes.isNullOrBlank()) {
-            AlertDialog(
-                onDismissRequest = { speakerNotesOpen = false },
-                confirmButton = { TextButton(onClick = { speakerNotesOpen = false }) { Text("Close") } },
-                title = { Text("Speaker Notes — Slide ${currentPage + 1}") },
-                text = {
-                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                        Text(notes, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
+            SpeakerNotesDialog(
+                slideNumberOneBased = currentPage + 1,
+                notes = notes,
+                onDismiss = { speakerNotesOpen = false }
             )
         }
     }
@@ -1103,43 +687,418 @@ fun ViewerScreen(
                 label = jumpLabel,
                 currentPageOneBased = currentPage + 1,
                 totalPages = total,
-                onJumpToZeroBased = { target -> currentPage = target },
+                onJumpToZeroBased = { currentPage = it },
                 onDismiss = { pageJumpOpen = false }
             )
         }
     }
 
     if (detailsOpen) {
-        AlertDialog(
-            onDismissRequest = { detailsOpen = false },
-            confirmButton = {
-                TextButton(onClick = { detailsOpen = false }) { Text("Close") }
-            },
-            title = { Text("File details") },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+        DocumentDetailsDialog(
+            fallbackTitle = title,
+            metadata = metadata,
+            onDismiss = { detailsOpen = false }
+        )
+    }
+}
+
+@Composable
+private fun PdfPasswordPrompt(
+    title: String,
+    message: String,
+    passwordInput: String,
+    onPasswordChange: (String) -> Unit,
+    onSubmit: () -> Unit
+) {
+    val extra = LocalOneViewColors.current
+    Column(
+        modifier = Modifier
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(title, style = MaterialTheme.typography.headlineSmall)
+        Spacer(Modifier.height(8.dp))
+        Text(message, style = MaterialTheme.typography.bodyMedium, color = extra.secondaryText)
+        Spacer(Modifier.height(16.dp))
+        OutlinedTextField(
+            value = passwordInput,
+            onValueChange = onPasswordChange,
+            label = { Text("Password") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { onSubmit() })
+        )
+        Spacer(Modifier.height(16.dp))
+        OneViewButton(text = "Unlock", onClick = onSubmit)
+    }
+}
+
+@Composable
+private fun ViewerBottomBar(
+    session: DocumentSession?,
+    currentPage: Int,
+    onPageChange: (Int) -> Unit,
+    fitToWidth: Boolean,
+    onToggleFitToWidth: () -> Unit,
+    onOpenPdfThumbs: () -> Unit,
+    onOpenSlideThumbs: () -> Unit,
+    onOpenPageJump: () -> Unit,
+    onOpenEpubToc: () -> Unit,
+    onOpenSpeakerNotes: () -> Unit,
+    epubOptionsOpen: Boolean,
+    onEpubOptionsChange: (Boolean) -> Unit,
+    searchOpen: Boolean,
+    onToggleSearch: () -> Unit,
+    showRawSource: Boolean,
+    onToggleRawSource: () -> Unit,
+    showCsvAsTable: Boolean,
+    onToggleCsvAsTable: () -> Unit,
+    showLineNumbers: Boolean,
+    onToggleLineNumbers: () -> Unit,
+    comicMode: Boolean,
+    onToggleComicMode: () -> Unit,
+    wordWrap: Boolean,
+    onToggleWordWrap: () -> Unit,
+    textSizeSp: Float,
+    onChangeTextSize: (Float) -> Unit,
+    onRotateImage: () -> Unit,
+    onResetImageTransform: () -> Unit
+) {
+    val extra = LocalOneViewColors.current
+    when (session) {
+        is PdfDocumentSession -> {
+            Surface(tonalElevation = 2.dp, color = MaterialTheme.colorScheme.surface) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Name: ${metadata?.displayName ?: title}", style = MaterialTheme.typography.bodySmall)
-                    metadata?.sizeBytes?.let { sz ->
-                        Text(
-                            "Size: ${com.oneview.app.core.io.SafeZipReader.formatBytes(sz)}",
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onOpenPdfThumbs) {
+                            Icon(Icons.Outlined.GridView, contentDescription = "Page thumbnails")
+                        }
+                        IconButton(enabled = currentPage > 0, onClick = { onPageChange(currentPage - 1) }) {
+                            Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous page")
+                        }
                     }
-                    metadata?.declaredMimeType?.let { decl ->
-                        Text("Declared MIME: $decl", style = MaterialTheme.typography.bodySmall)
-                    }
-                    Text("Detected MIME: ${metadata?.detectedMimeType ?: "Unknown"}", style = MaterialTheme.typography.bodySmall)
-                    Text("Signature: ${metadata?.signatureLabel ?: "Unknown"}", style = MaterialTheme.typography.bodySmall)
-                    Text("Capability: ${metadata?.capabilityLevel?.label ?: "Level 0"}", style = MaterialTheme.typography.bodySmall)
-                    metadata?.format?.knownLimitations?.takeIf { it.isNotBlank() }?.let { note ->
-                        Spacer(Modifier.height(4.dp))
-                        Text("Notes: $note", style = MaterialTheme.typography.bodySmall, color = extra.secondaryText)
+                    Text(
+                        text = "${currentPage + 1} / ${session.pageCount}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier
+                            .semantics {
+                                contentDescription = "Page ${currentPage + 1} of ${session.pageCount}. Tap to jump to a page."
+                            }
+                            .clickable(enabled = session.pageCount > 1) { onOpenPageJump() }
+                            .padding(horizontal = 12.dp, vertical = 12.dp)
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onToggleFitToWidth) {
+                            Icon(
+                                imageVector = Icons.Outlined.FitScreen,
+                                contentDescription = if (fitToWidth) "Fit page" else "Fit width",
+                                tint = if (fitToWidth) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        IconButton(enabled = currentPage < session.pageCount - 1, onClick = { onPageChange(currentPage + 1) }) {
+                            Icon(Icons.Outlined.ChevronRight, contentDescription = "Next page")
+                        }
                     }
                 }
             }
-        )
+        }
+        is TextDocumentSession -> {
+            val ext = session.metadata.extension.lowercase()
+            val isTreeFormat = ext in setOf("json", "xml", "xsl", "xsd") ||
+                session.metadata.detectedMimeType in setOf("application/json", "text/xml", "application/xml")
+            Surface(tonalElevation = 2.dp, color = MaterialTheme.colorScheme.surface) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onToggleSearch) {
+                        Icon(Icons.Outlined.Search, contentDescription = "Search text")
+                    }
+                    if (session.tableData != null) {
+                        IconButton(onClick = onToggleCsvAsTable) {
+                            Icon(
+                                imageVector = if (showCsvAsTable) Icons.Outlined.Code else Icons.Outlined.TableChart,
+                                contentDescription = if (showCsvAsTable) "View raw source" else "View as table"
+                            )
+                        }
+                    } else if (isTreeFormat) {
+                        IconButton(onClick = onToggleRawSource) {
+                            Icon(
+                                imageVector = if (showRawSource) Icons.Outlined.Visibility else Icons.Outlined.Code,
+                                contentDescription = if (showRawSource) "View tree" else "View raw source"
+                            )
+                        }
+                    } else {
+                        IconButton(onClick = onToggleLineNumbers) {
+                            Icon(
+                                imageVector = Icons.Outlined.Numbers,
+                                contentDescription = "Toggle line numbers",
+                                tint = if (showLineNumbers) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                    IconButton(onClick = { onChangeTextSize((textSizeSp - 2f).coerceAtLeast(11f)) }) {
+                        Icon(Icons.Outlined.TextDecrease, contentDescription = "Smaller text")
+                    }
+                    IconButton(onClick = { onChangeTextSize((textSizeSp + 2f).coerceAtMost(24f)) }) {
+                        Icon(Icons.Outlined.TextIncrease, contentDescription = "Larger text")
+                    }
+                    if (session.tableData == null || !showCsvAsTable) {
+                        IconButton(onClick = onToggleWordWrap) {
+                            Icon(
+                                imageVector = Icons.Outlined.WrapText,
+                                contentDescription = "Toggle wrap",
+                                tint = if (wordWrap) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        is RichWebDocumentSession -> {
+            Surface(tonalElevation = 2.dp, color = MaterialTheme.colorScheme.surface) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onToggleRawSource) {
+                        Icon(
+                            imageVector = if (showRawSource) Icons.Outlined.Visibility else Icons.Outlined.Code,
+                            contentDescription = if (showRawSource) "Show rendered view" else "Show source"
+                        )
+                    }
+                    if (session.kind != RichWebKind.SVG || showRawSource) {
+                        IconButton(onClick = { onChangeTextSize((textSizeSp - 2f).coerceAtLeast(11f)) }) {
+                            Icon(Icons.Outlined.TextDecrease, contentDescription = "Smaller text")
+                        }
+                        IconButton(onClick = { onChangeTextSize((textSizeSp + 2f).coerceAtMost(24f)) }) {
+                            Icon(Icons.Outlined.TextIncrease, contentDescription = "Larger text")
+                        }
+                    }
+                    IconButton(onClick = onToggleSearch) {
+                        Icon(Icons.Outlined.Search, contentDescription = if (showRawSource) "Search source" else "Find in document")
+                    }
+                }
+            }
+        }
+        is EpubDocumentSession -> {
+            Surface(tonalElevation = 2.dp, color = MaterialTheme.colorScheme.surface) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onOpenEpubToc) {
+                            Icon(Icons.AutoMirrored.Outlined.FormatListBulleted, contentDescription = "Table of contents")
+                        }
+                        IconButton(enabled = currentPage > 0, onClick = { onPageChange(currentPage - 1) }) {
+                            Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous chapter")
+                        }
+                    }
+                    Text(
+                        text = "Ch ${currentPage + 1} / ${session.pageCount}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .semantics {
+                                contentDescription = "Chapter ${currentPage + 1} of ${session.pageCount}. Tap to jump to a chapter."
+                            }
+                            .clickable(enabled = session.pageCount > 1) { onOpenPageJump() }
+                            .padding(horizontal = 8.dp, vertical = 12.dp)
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(enabled = currentPage < session.pageCount - 1, onClick = { onPageChange(currentPage + 1) }) {
+                            Icon(Icons.Outlined.ChevronRight, contentDescription = "Next chapter")
+                        }
+                        Box {
+                            IconButton(onClick = { onEpubOptionsChange(true) }) {
+                                Icon(Icons.Outlined.MoreVert, contentDescription = "Reading and search options")
+                            }
+                            DropdownMenu(
+                                expanded = epubOptionsOpen,
+                                onDismissRequest = { onEpubOptionsChange(false) }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(if (searchOpen) "Hide search" else "Find in chapter") },
+                                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                                    onClick = {
+                                        onEpubOptionsChange(false)
+                                        onToggleSearch()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Smaller text") },
+                                    leadingIcon = { Icon(Icons.Outlined.TextDecrease, contentDescription = null) },
+                                    enabled = textSizeSp > 12f,
+                                    onClick = { onChangeTextSize((textSizeSp - 2f).coerceAtLeast(12f)) }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Larger text") },
+                                    leadingIcon = { Icon(Icons.Outlined.TextIncrease, contentDescription = null) },
+                                    enabled = textSizeSp < 26f,
+                                    onClick = { onChangeTextSize((textSizeSp + 2f).coerceAtMost(26f)) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        is OfficeDocumentSession -> {
+            Surface(tonalElevation = 2.dp, color = MaterialTheme.colorScheme.surface) {
+                when (val doc = session.document) {
+                    is ParsedOfficeDocument.Deck -> {
+                        val slide = doc.slides.getOrNull(currentPage)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = onOpenSlideThumbs) {
+                                    Icon(Icons.Outlined.GridView, contentDescription = "Slide thumbnails")
+                                }
+                                IconButton(enabled = currentPage > 0, onClick = { onPageChange(currentPage - 1) }) {
+                                    Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous slide")
+                                }
+                            }
+                            Text(
+                                text = "Slide ${currentPage + 1} / ${session.pageCount}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier
+                                    .semantics {
+                                        contentDescription = "Slide ${currentPage + 1} of ${session.pageCount}. Tap to jump to a slide."
+                                    }
+                                    .clickable(enabled = session.pageCount > 1) { onOpenPageJump() }
+                                    .padding(horizontal = 10.dp, vertical = 12.dp)
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (!slide?.speakerNotes.isNullOrBlank()) {
+                                    IconButton(onClick = onOpenSpeakerNotes) {
+                                        Icon(Icons.Outlined.SpeakerNotes, contentDescription = "Speaker notes")
+                                    }
+                                }
+                                IconButton(enabled = currentPage < session.pageCount - 1, onClick = { onPageChange(currentPage + 1) }) {
+                                    Icon(Icons.Outlined.ChevronRight, contentDescription = "Next slide")
+                                }
+                            }
+                        }
+                    }
+                    is ParsedOfficeDocument.Workbook -> {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(onClick = onToggleSearch) {
+                                Icon(Icons.Outlined.Search, contentDescription = "Filter rows")
+                            }
+                            Text(
+                                "${doc.sheets.size} sheet${if (doc.sheets.size == 1) "" else "s"}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = extra.secondaryText
+                            )
+                        }
+                    }
+                    is ParsedOfficeDocument.RichHtml -> {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(onClick = onToggleSearch) {
+                                Icon(Icons.Outlined.Search, contentDescription = "Find in document")
+                            }
+                            IconButton(onClick = { onChangeTextSize((textSizeSp - 2f).coerceAtLeast(12f)) }) {
+                                Icon(Icons.Outlined.TextDecrease, contentDescription = "Smaller text")
+                            }
+                            IconButton(onClick = { onChangeTextSize((textSizeSp + 2f).coerceAtMost(24f)) }) {
+                                Icon(Icons.Outlined.TextIncrease, contentDescription = "Larger text")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        is ArchiveDocumentSession -> {
+            val hasImages = remember(session.listing.entries) {
+                session.isZipFamily && session.listing.entries.any { entry ->
+                    !entry.isDirectory && SafeZipReader.guessMimeFromPath(entry.name).let { mime ->
+                        mime.startsWith("image/") && mime != "image/svg+xml"
+                    }
+                }
+            }
+            Surface(tonalElevation = 2.dp, color = MaterialTheme.colorScheme.surface) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (hasImages) {
+                        IconButton(onClick = onToggleComicMode) {
+                            Icon(
+                                imageVector = if (comicMode) Icons.Outlined.Folder else Icons.Outlined.MenuBook,
+                                contentDescription = if (comicMode) "Browse archive files" else "Read as comic pages"
+                            )
+                        }
+                    }
+                    if (!comicMode || !hasImages) {
+                        IconButton(onClick = onToggleSearch) {
+                            Icon(Icons.Outlined.Search, contentDescription = "Search archive")
+                        }
+                    }
+                    Text(
+                        "${session.listing.entries.size} entries",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = extra.secondaryText
+                    )
+                }
+            }
+        }
+        is ImageDocumentSession -> {
+            Surface(tonalElevation = 2.dp, color = MaterialTheme.colorScheme.surface) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onRotateImage) {
+                        Icon(Icons.Outlined.RotateRight, contentDescription = "Rotate image")
+                    }
+                    IconButton(onClick = onResetImageTransform) {
+                        Icon(Icons.Outlined.FitScreen, contentDescription = "Fit to screen")
+                    }
+                }
+            }
+        }
+        else -> Unit
     }
 }

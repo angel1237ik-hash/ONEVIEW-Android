@@ -5,14 +5,13 @@
 
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
-  Home,
-  Folder,
-  Star,
-  Settings,
+  FileUp,
   Download,
   Trash2,
   ExternalLink,
   Info,
+  Star,
+  ArrowUp,
 } from 'lucide-react';
 import {ACCEPT_ATTRIBUTE} from './core/formatRegistry';
 import {detectDocument} from './core/documentDetector';
@@ -31,7 +30,6 @@ import type {
   AppPreferences,
   DocumentCategory,
   DocumentRecord,
-  PrimaryTab,
 } from './core/models';
 import {OneViewDialog, OneViewMark} from './components/ui/OneViewUi';
 import {HomeScreen} from './components/screens/HomeScreen';
@@ -42,18 +40,20 @@ import {DocumentViewerShell} from './components/viewer/DocumentViewerShell';
 import {InstallAppModal, OfflineIndicator} from './components/ui/InstallAppModal';
 import {usePWAInstall} from './hooks/usePWAInstall';
 
-type NavItem = {id: PrimaryTab; label: string; icon: React.ReactNode};
+type SectionId = 'home' | 'files' | 'saved' | 'settings' | 'formats' | 'android';
 
-const NAV_ITEMS: NavItem[] = [
-  {id: 'home', label: 'Home', icon: <Home size={20} strokeWidth={1.9} />},
-  {id: 'files', label: 'Files', icon: <Folder size={20} strokeWidth={1.9} />},
-  {id: 'saved', label: 'Saved', icon: <Star size={20} strokeWidth={1.9} />},
-  {id: 'settings', label: 'Settings', icon: <Settings size={20} strokeWidth={1.9} />},
+const SECTION_LINKS: Array<{id: SectionId; label: string}> = [
+  {id: 'home', label: 'Home'},
+  {id: 'files', label: 'Files'},
+  {id: 'saved', label: 'Saved'},
+  {id: 'settings', label: 'Settings'},
+  {id: 'formats', label: 'Formats'},
+  {id: 'android', label: 'Android'},
 ];
 
 export default function App() {
   const [prefs, setPrefs] = useState<AppPreferences>(() => loadPreferences());
-  const [activeTab, setActiveTab] = useState<PrimaryTab>('home');
+  const [activeSection, setActiveSection] = useState<SectionId>('home');
   const [filesCategory, setFilesCategory] = useState<DocumentCategory | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [docs, setDocs] = useState<DocumentRecord[]>([]);
@@ -92,6 +92,37 @@ export default function App() {
   // Load persisted recent documents from IndexedDB
   useEffect(() => {
     void loadAllDocumentRecords().then(setDocs);
+  }, []);
+
+  // Scroll-spy for optional top bar anchor highlight (all sections remain visible on vertical scroll)
+  useEffect(() => {
+    if (activeDoc) return undefined;
+    const elements = SECTION_LINKS.map((s) => document.getElementById(s.id)).filter(
+      (el): el is HTMLElement => el !== null
+    );
+    if (elements.length === 0) return undefined;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible.length > 0) {
+          setActiveSection(visible[0].target.id as SectionId);
+        }
+      },
+      {rootMargin: '-88px 0px -55% 0px', threshold: 0.05}
+    );
+
+    elements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [activeDoc]);
+
+  const scrollToSection = useCallback((id: SectionId) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({behavior: 'smooth', block: 'start'});
+    }
   }, []);
 
   const openIncomingFile = useCallback(
@@ -135,7 +166,7 @@ export default function App() {
     [docs, prefs.rememberReadingPosition]
   );
 
-  // Support external file launch via File Handling API when available (skips home screen!)
+  // Support external file launch via File Handling API when available
   useEffect(() => {
     const win = window as unknown as {
       launchQueue?: {
@@ -246,7 +277,7 @@ export default function App() {
 
   return (
     <div
-      className="h-full w-full flex flex-col lg:flex-row bg-[var(--ov-bg)] text-[var(--ov-text)] overflow-hidden"
+      className="min-h-screen w-full flex flex-col bg-[var(--ov-bg)] text-[var(--ov-text)]"
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
       onDrop={(e) => void onDrop(e)}
@@ -260,82 +291,20 @@ export default function App() {
       />
 
       {dragActive && (
-        <div className="fixed inset-0 z-50 bg-[var(--ov-bg)]/90 backdrop-blur-sm border-2 border-dashed border-[var(--ov-accent)] flex items-center justify-center p-6 pointer-events-none">
-          <div className="text-center">
-            <p className="text-[20px] font-semibold text-[var(--ov-text)]">
+        <div className="fixed inset-0 z-50 bg-[var(--ov-bg)]/92 backdrop-blur-sm border-2 border-dashed border-[var(--ov-accent)] flex items-center justify-center p-6 pointer-events-none">
+          <div className="text-center space-y-1.5">
+            <p className="text-[22px] font-bold tracking-tight text-[var(--ov-text)]">
               Drop document to open in ONEVIEW
             </p>
-            <p className="mt-1 text-[14px] text-[var(--ov-muted)]">
-              Processed locally — no uploads.
+            <p className="text-[14px] text-[var(--ov-muted)]">
+              Processed locally on your device — zero uploads.
             </p>
           </div>
         </div>
       )}
 
-      {/* Medium / tablet navigation rail (600px–1023px) */}
-      {!activeDoc && (
-        <aside className="hidden md:flex lg:hidden flex-col items-center w-20 shrink-0 border-r border-[var(--ov-divider)] bg-[var(--ov-surface)] py-5 gap-4">
-          <OneViewMark size={30} />
-          <nav className="flex flex-col items-center gap-2 mt-4" aria-label="Primary navigation">
-            {NAV_ITEMS.map((item) => {
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  aria-label={item.label}
-                  className={`w-14 h-14 rounded-2xl flex flex-col items-center justify-center gap-1 transition-colors ${
-                    active
-                      ? 'bg-[var(--ov-elevated)] text-[var(--ov-accent)]'
-                      : 'text-[var(--ov-muted)] hover:text-[var(--ov-text)]'
-                  }`}
-                >
-                  {item.icon}
-                  <span className="text-[10px] font-medium">{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </aside>
-      )}
-
-      {/* Desktop navigation rail */}
-      {!activeDoc && (
-        <aside className="hidden lg:flex flex-col w-60 shrink-0 border-r border-[var(--ov-divider)] bg-[var(--ov-surface)] p-4">
-          <div className="flex items-center gap-3 px-2 py-2 mb-6">
-            <OneViewMark size={30} />
-            <span className="text-[17px] font-bold tracking-tight text-[var(--ov-text)]">
-              ONEVIEW
-            </span>
-          </div>
-
-          <nav className="space-y-1 flex-1" aria-label="Primary navigation">
-            {NAV_ITEMS.map((item) => {
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  className={`w-full h-11 px-3.5 rounded-xl flex items-center gap-3 text-[14px] font-medium transition-colors whitespace-nowrap ${
-                    active
-                      ? 'bg-[var(--ov-elevated)] text-[var(--ov-accent)]'
-                      : 'text-[var(--ov-muted)] hover:text-[var(--ov-text)] hover:bg-[var(--ov-elevated)]/60'
-                  }`}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </aside>
-      )}
-
-      {/* Main viewport */}
-      <div className="flex-1 min-w-0 min-h-0 flex flex-col">
-        {activeDoc ? (
+      {activeDoc ? (
+        <div className="fixed inset-0 z-40 flex flex-col bg-[var(--ov-bg)]">
           <DocumentViewerShell
             record={activeDoc}
             blob={activeBlob}
@@ -348,111 +317,169 @@ export default function App() {
             onPickReplacement={triggerFilePicker}
             onPositionChange={handlePositionChange}
           />
-        ) : (
-          <>
-            <div className="flex-1 min-h-0 overflow-y-auto pb-20 md:pb-6">
-              {activeTab === 'home' && (
-                <HomeScreen
-                  recentDocs={docs}
-                  searchQuery={searchQuery}
-                  onSearchChange={setSearchQuery}
-                  onOpenPicker={triggerFilePicker}
-                  onSelectCategory={(cat) => {
-                    setFilesCategory(cat);
-                    setActiveTab('files');
-                  }}
-                  onOpenDoc={(d) => void openDocumentRecord(d)}
-                  onDocMenu={(d, e) => {
-                    e.stopPropagation();
-                    setMenuDoc(d);
-                  }}
-                  onToggleFavorite={(d, e) => void handleToggleFavorite(d, e)}
-                  onViewAllFiles={() => {
-                    setFilesCategory('all');
-                    setActiveTab('files');
-                  }}
-                  showInstallAction={!pwa.isInstalled}
-                  onOpenInstall={() => setInstallOpen(true)}
-                />
-              )}
+        </div>
+      ) : (
+        <>
+          {/* Compact 3-zone sticky top bar (optional jump links — all sections flow vertically) */}
+          <header className="sticky top-0 z-30 h-14 md:h-16 bg-[var(--ov-surface-glass)] backdrop-blur-md border-b border-[var(--ov-divider)]">
+            <div className="max-w-5xl mx-auto h-full px-5 sm:px-6 lg:px-8 flex items-center justify-between gap-4 md:gap-8">
+              <a
+                href="#home"
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollToSection('home');
+                }}
+                className="inline-flex items-center gap-2.5 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ov-accent)] rounded-xl"
+              >
+                <OneViewMark size={28} />
+                <span className="text-[16px] font-bold tracking-tight text-[var(--ov-text)] whitespace-nowrap">
+                  ONEVIEW
+                </span>
+              </a>
 
-              {activeTab === 'files' && (
-                <FilesScreen
-                  docs={docs}
-                  activeCategory={filesCategory}
-                  onCategoryChange={setFilesCategory}
-                  defaultViewMode={prefs.defaultViewMode}
-                  onOpenPicker={triggerFilePicker}
-                  onOpenDoc={(d) => void openDocumentRecord(d)}
-                  onDocMenu={(d, e) => {
-                    e.stopPropagation();
-                    setMenuDoc(d);
-                  }}
-                  onToggleFavorite={(d, e) => void handleToggleFavorite(d, e)}
-                />
-              )}
+              <nav
+                aria-label="Section shortcuts"
+                className="hidden md:flex items-center gap-1 lg:gap-2"
+              >
+                {SECTION_LINKS.map((link) => {
+                  const isActive = activeSection === link.id;
+                  return (
+                    <a
+                      key={link.id}
+                      href={`#${link.id}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        scrollToSection(link.id);
+                      }}
+                      className={`px-3 py-1.5 rounded-xl text-[13px] font-medium whitespace-nowrap transition-colors ${
+                        isActive
+                          ? 'bg-[var(--ov-accent-soft)] text-[var(--ov-accent)]'
+                          : 'text-[var(--ov-muted)] hover:text-[var(--ov-text)] hover:bg-[var(--ov-elevated)]/70'
+                      }`}
+                    >
+                      {link.label}
+                    </a>
+                  );
+                })}
+              </nav>
 
-              {activeTab === 'saved' && (
-                <SavedScreen
-                  docs={docs}
-                  onOpenDoc={(d) => void openDocumentRecord(d)}
-                  onDocMenu={(d, e) => {
-                    e.stopPropagation();
-                    setMenuDoc(d);
-                  }}
-                  onToggleFavorite={(d, e) => void handleToggleFavorite(d, e)}
-                  onOpenPicker={triggerFilePicker}
-                />
-              )}
-
-              {activeTab === 'settings' && (
-                <SettingsScreen
-                  prefs={prefs}
-                  onUpdatePrefs={setPrefs}
-                  onClearRecent={() => {
-                    liveBlobsRef.current.clear();
-                    void clearAllDocuments().then(() => setDocs([]));
-                  }}
-                  onClearCache={() => {
-                    liveBlobsRef.current.clear();
-                    void clearCachedBlobsOnly().then(() =>
-                      setDocs((prev) => prev.map((d) => ({...d, hasLocalBlob: false})))
-                    );
-                  }}
-                  onOpenInstall={() => setInstallOpen(true)}
-                  isInstalled={pwa.isInstalled}
-                  docCount={docs.length}
-                />
-              )}
+              <button
+                type="button"
+                onClick={triggerFilePicker}
+                className="h-9 md:h-10 px-3.5 md:px-4 rounded-xl bg-[var(--ov-accent)] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 hover:opacity-92 active:scale-[0.985] transition-all whitespace-nowrap shrink-0"
+              >
+                <FileUp size={15} strokeWidth={2.2} />
+                <span>Open a file</span>
+              </button>
             </div>
+          </header>
 
-            {/* Mobile 4-tab bottom navigation */}
-            <nav
-              aria-label="Primary navigation"
-              className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-[var(--ov-surface)]/95 backdrop-blur-md border-t border-[var(--ov-divider)] grid grid-cols-4"
+          {/* Continuous vertical flow — every page and section accessible simply by scrolling */}
+          <main className="flex-1 w-full">
+            <section id="home" aria-label="Workspace overview" className="ov-hero-ambient">
+              <HomeScreen
+                recentDocs={docs}
+                searchQuery={searchQuery}
+                onSearchChange={setSearchQuery}
+                onOpenPicker={triggerFilePicker}
+                onSelectCategory={(cat) => {
+                  setFilesCategory(cat);
+                  scrollToSection('files');
+                }}
+                onOpenDoc={(d) => void openDocumentRecord(d)}
+                onDocMenu={(d, e) => {
+                  e.stopPropagation();
+                  setMenuDoc(d);
+                }}
+                onToggleFavorite={(d, e) => void handleToggleFavorite(d, e)}
+                onViewAllFiles={() => {
+                  setFilesCategory('all');
+                  scrollToSection('files');
+                }}
+                showInstallAction={!pwa.isInstalled}
+                onOpenInstall={() => setInstallOpen(true)}
+              />
+            </section>
+
+            <section
+              id="files"
+              aria-label="All files library"
+              className="border-t border-[var(--ov-divider)]"
             >
-              {NAV_ITEMS.map((item) => {
-                const active = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setActiveTab(item.id)}
-                    className={`flex flex-col items-center justify-center gap-1 min-h-[48px] transition-colors ${
-                      active ? 'text-[var(--ov-accent)]' : 'text-[var(--ov-muted)]'
-                    }`}
-                  >
-                    {item.icon}
-                    <span className="text-[11px] font-medium whitespace-nowrap">
-                      {item.label}
-                    </span>
-                  </button>
+              <FilesScreen
+                docs={docs}
+                activeCategory={filesCategory}
+                onCategoryChange={setFilesCategory}
+                defaultViewMode={prefs.defaultViewMode}
+                onOpenPicker={triggerFilePicker}
+                onOpenDoc={(d) => void openDocumentRecord(d)}
+                onDocMenu={(d, e) => {
+                  e.stopPropagation();
+                  setMenuDoc(d);
+                }}
+                onToggleFavorite={(d, e) => void handleToggleFavorite(d, e)}
+              />
+            </section>
+
+            <section
+              id="saved"
+              aria-label="Saved documents"
+              className="border-t border-[var(--ov-divider)]"
+            >
+              <SavedScreen
+                docs={docs}
+                onOpenDoc={(d) => void openDocumentRecord(d)}
+                onDocMenu={(d, e) => {
+                  e.stopPropagation();
+                  setMenuDoc(d);
+                }}
+                onToggleFavorite={(d, e) => void handleToggleFavorite(d, e)}
+                onOpenPicker={triggerFilePicker}
+              />
+            </section>
+
+            {/* Renders #settings, #formats, and #android vertically in continuous order */}
+            <SettingsScreen
+              prefs={prefs}
+              onUpdatePrefs={setPrefs}
+              onClearRecent={() => {
+                liveBlobsRef.current.clear();
+                void clearAllDocuments().then(() => setDocs([]));
+              }}
+              onClearCache={() => {
+                liveBlobsRef.current.clear();
+                void clearCachedBlobsOnly().then(() =>
+                  setDocs((prev) => prev.map((d) => ({...d, hasLocalBlob: false})))
                 );
-              })}
-            </nav>
-          </>
-        )}
-      </div>
+              }}
+              onOpenInstall={() => setInstallOpen(true)}
+              isInstalled={pwa.isInstalled}
+              docCount={docs.length}
+            />
+          </main>
+
+          {/* Clean minimal footer */}
+          <footer className="border-t border-[var(--ov-divider)] bg-[var(--ov-surface)]">
+            <div className="max-w-5xl mx-auto px-5 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-[13px] text-[var(--ov-muted)]">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-[var(--ov-text)]">ONEVIEW</span>
+                <span aria-hidden="true">·</span>
+                <span>Local-first document viewer</span>
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums">v0.3.0</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => scrollToSection('home')}
+                className="inline-flex items-center gap-1.5 font-medium text-[var(--ov-text)] hover:text-[var(--ov-accent)] transition-colors"
+              >
+                <ArrowUp size={15} />
+                <span>Back to top</span>
+              </button>
+            </div>
+          </footer>
+        </>
+      )}
 
       {/* Document row contextual menu */}
       <OneViewDialog
@@ -469,7 +496,7 @@ export default function App() {
                 setMenuDoc(null);
                 void openDocumentRecord(d);
               }}
-              className="w-full h-12 px-3.5 rounded-xl flex items-center gap-3 text-[14px] text-[var(--ov-text)] hover:bg-[var(--ov-elevated)]"
+              className="w-full h-12 px-3.5 rounded-xl flex items-center gap-3 text-[14px] text-[var(--ov-text)] hover:bg-[var(--ov-elevated)] transition-colors"
             >
               <ExternalLink size={17} className="text-[var(--ov-muted)]" />
               <span>Open</span>
@@ -481,7 +508,7 @@ export default function App() {
                 setMenuDoc(null);
                 void handleToggleFavorite(d);
               }}
-              className="w-full h-12 px-3.5 rounded-xl flex items-center gap-3 text-[14px] text-[var(--ov-text)] hover:bg-[var(--ov-elevated)]"
+              className="w-full h-12 px-3.5 rounded-xl flex items-center gap-3 text-[14px] text-[var(--ov-text)] hover:bg-[var(--ov-elevated)] transition-colors"
             >
               <Star
                 size={17}
@@ -497,7 +524,7 @@ export default function App() {
                 setMenuDoc(null);
                 void handleDownloadDoc(d);
               }}
-              className="w-full h-12 px-3.5 rounded-xl flex items-center gap-3 text-[14px] text-[var(--ov-text)] hover:bg-[var(--ov-elevated)]"
+              className="w-full h-12 px-3.5 rounded-xl flex items-center gap-3 text-[14px] text-[var(--ov-text)] hover:bg-[var(--ov-elevated)] transition-colors"
             >
               <Download size={17} className="text-[var(--ov-muted)]" />
               <span>Download / open externally</span>
@@ -509,7 +536,7 @@ export default function App() {
                 setMenuDoc(null);
                 setDetailsDoc(d);
               }}
-              className="w-full h-12 px-3.5 rounded-xl flex items-center gap-3 text-[14px] text-[var(--ov-text)] hover:bg-[var(--ov-elevated)]"
+              className="w-full h-12 px-3.5 rounded-xl flex items-center gap-3 text-[14px] text-[var(--ov-text)] hover:bg-[var(--ov-elevated)] transition-colors"
             >
               <Info size={17} className="text-[var(--ov-muted)]" />
               <span>File information</span>
@@ -521,7 +548,7 @@ export default function App() {
                 setMenuDoc(null);
                 void handleRemoveDoc(d);
               }}
-              className="w-full h-12 px-3.5 rounded-xl flex items-center gap-3 text-[14px] text-[#EF4444] hover:bg-[#EF4444]/10"
+              className="w-full h-12 px-3.5 rounded-xl flex items-center gap-3 text-[14px] text-[#EF4444] hover:bg-[#EF4444]/10 transition-colors"
             >
               <Trash2 size={17} />
               <span>Remove from list</span>

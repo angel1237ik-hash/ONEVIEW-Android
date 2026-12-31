@@ -88,12 +88,28 @@ class EpubDocumentSession(
     override val supportsSearch: Boolean = false
     override val supportsPassword: Boolean = false
 
-    fun renderChapterHtml(chapterIndex: Int, isDarkTheme: Boolean, fontSizePx: Int): String {
+    fun renderChapterHtml(
+        chapterIndex: Int,
+        isDarkTheme: Boolean,
+        fontSizePx: Int,
+        readerTheme: com.oneview.app.engines.structured.ReaderTheme =
+            if (isDarkTheme) com.oneview.app.engines.structured.ReaderTheme.DARK
+            else com.oneview.app.engines.structured.ReaderTheme.LIGHT,
+        lineHeight: Float = 1.72f
+    ): String {
         val safeIdx = chapterIndex.coerceIn(0, (book.chapters.size - 1).coerceAtLeast(0))
         val chapter = book.chapters.getOrNull(safeIdx)
             ?: return StructuredParsers.wrapOfflineHtmlDocument("<p>No chapters found.</p>", isDarkTheme, fontSizePx)
-        val header = if (safeIdx == 0 && book.author != null) {
-            """<div class="ov-note"><strong>${StructuredParsers.escapeHtml(book.title)}</strong> &middot; ${StructuredParsers.escapeHtml(book.author)}</div>"""
+        val metaParts = listOfNotNull(
+            book.author?.takeIf { it.isNotBlank() },
+            book.publisher?.takeIf { it.isNotBlank() },
+            book.language?.uppercase()?.takeIf { it.isNotBlank() }
+        )
+        val header = if (safeIdx == 0) {
+            val subtitle = if (metaParts.isNotEmpty()) {
+                """<div style="font-size:0.86em;opacity:0.78;margin-top:4px;">${StructuredParsers.escapeHtml(metaParts.joinToString(" · "))}</div>"""
+            } else ""
+            """<div class="ov-note" style="margin-bottom:20px;"><strong style="font-size:1.05em;">${StructuredParsers.escapeHtml(book.title)}</strong>$subtitle</div>"""
         } else {
             ""
         }
@@ -101,7 +117,10 @@ class EpubDocumentSession(
             bodyHtml = header + chapter.bodyHtml,
             isDarkTheme = isDarkTheme,
             fontSizePx = fontSizePx,
-            title = chapter.title
+            title = chapter.title,
+            readerTheme = readerTheme,
+            maxWidthPx = 720,
+            lineHeight = lineHeight
         )
     }
 

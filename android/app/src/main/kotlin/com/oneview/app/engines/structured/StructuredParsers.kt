@@ -16,7 +16,10 @@ data class ParsedTableData(
     val rows: List<List<String>>,
     val maxColumns: Int,
     val isTruncated: Boolean,
-    val delimiterLabel: String = ","
+    val delimiterLabel: String = ",",
+    val cellMeta: Map<Pair<Int, Int>, SpreadsheetCellMeta> = emptyMap(),
+    val frozenRows: Int = 1,
+    val frozenCols: Int = 0
 )
 
 data class FormattedResult(
@@ -94,21 +97,35 @@ object StructuredParsers {
     }
 
     /**
-     * Wraps body HTML in a clean, adaptive light/dark offline reader shell with strict CSP.
+     * Wraps body HTML in a clean, adaptive light/sepia/dark offline reader shell with strict CSP.
      */
     fun wrapOfflineHtmlDocument(
         bodyHtml: String,
         isDarkTheme: Boolean,
         fontSizePx: Int = 16,
         title: String = "Document",
-        extraCss: String = ""
+        extraCss: String = "",
+        readerTheme: ReaderTheme? = null,
+        maxWidthPx: Int? = null,
+        lineHeight: Float = 1.62f
     ): String {
-        val bg = if (isDarkTheme) "#0B0F1A" else "#FFFFFF"
-        val fg = if (isDarkTheme) "#E8ECF4" else "#111827"
-        val muted = if (isDarkTheme) "#94A3B8" else "#64748B"
-        val surface = if (isDarkTheme) "#131A2C" else "#F1F5F9"
-        val border = if (isDarkTheme) "#243049" else "#CBD5E1"
-        val accent = if (isDarkTheme) "#60A5FA" else "#2563EB"
+        val effectiveTheme = readerTheme ?: if (isDarkTheme) ReaderTheme.DARK else ReaderTheme.LIGHT
+        val palette = when (effectiveTheme) {
+            ReaderTheme.DARK -> listOf("#0B0F1A", "#E8ECF4", "#94A3B8", "#131A2C", "#243049", "#60A5FA")
+            ReaderTheme.SEPIA -> listOf("#F8F1E3", "#3B2F1E", "#7A6A53", "#EFE5D1", "#DCCDB3", "#9A4A1C")
+            ReaderTheme.LIGHT -> listOf("#FFFFFF", "#111827", "#64748B", "#F1F5F9", "#CBD5E1", "#2563EB")
+        }
+        val bg = palette[0]
+        val fg = palette[1]
+        val muted = palette[2]
+        val surface = palette[3]
+        val border = palette[4]
+        val accent = palette[5]
+        val contentConstraint = if (maxWidthPx != null) {
+            "max-width: ${maxWidthPx}px; margin: 0 auto;"
+        } else {
+            ""
+        }
         return """
             <!doctype html>
             <html>
@@ -121,15 +138,16 @@ object StructuredParsers {
                 * { box-sizing: border-box; }
                 body {
                   margin: 0;
-                  padding: 18px 20px 48px 20px;
+                  padding: 18px 20px 56px 20px;
                   background: $bg;
                   color: $fg;
                   font-family: -apple-system, Roboto, "Segoe UI", sans-serif;
                   font-size: ${fontSizePx}px;
-                  line-height: 1.62;
+                  line-height: $lineHeight;
                   word-wrap: break-word;
                   overflow-wrap: anywhere;
                 }
+                .ov-doc-container { $contentConstraint }
                 h1, h2, h3, h4, h5, h6 { line-height: 1.28; margin: 1.2em 0 0.5em 0; font-weight: 700; }
                 h1 { font-size: 1.65em; }
                 h2 { font-size: 1.38em; border-bottom: 1px solid $border; padding-bottom: 0.25em; }
@@ -138,7 +156,7 @@ object StructuredParsers {
                 a { color: $accent; text-decoration: underline; }
                 blockquote {
                   margin: 0.9em 0;
-                  padding: 0.5em 1em;
+                  padding: 0.55em 1em;
                   border-left: 3px solid $accent;
                   background: $surface;
                   color: $muted;
@@ -151,13 +169,31 @@ object StructuredParsers {
                   padding: 0.12em 0.35em;
                   border-radius: 5px;
                 }
+                .ov-code-block {
+                  margin: 0.9em 0;
+                  border: 1px solid $border;
+                  border-radius: 10px;
+                  overflow: hidden;
+                  background: $surface;
+                }
+                .ov-code-lang {
+                  font-family: ui-monospace, Menlo, monospace;
+                  font-size: 0.72em;
+                  text-transform: uppercase;
+                  letter-spacing: 0.06em;
+                  color: $muted;
+                  padding: 6px 12px;
+                  border-bottom: 1px solid $border;
+                }
                 pre {
                   background: $surface;
                   border: 1px solid $border;
                   border-radius: 10px;
                   padding: 12px 14px;
                   overflow-x: auto;
+                  margin: 0.8em 0;
                 }
+                .ov-code-block pre { border: none; border-radius: 0; margin: 0; }
                 pre code { background: transparent; padding: 0; }
                 table {
                   width: 100%;
@@ -175,21 +211,42 @@ object StructuredParsers {
                 th { background: $surface; font-weight: 600; }
                 img { max-width: 100%; height: auto; border-radius: 8px; display: block; margin: 0.8em auto; }
                 hr { border: none; border-top: 1px solid $border; margin: 1.5em 0; }
-                ul, ol { padding-left: 1.4em; margin: 0.6em 0; }
+                ul, ol { padding-left: 1.5em; margin: 0.6em 0; }
                 li { margin: 0.25em 0; }
                 .ov-note {
-                  font-size: 0.82em;
+                  font-size: 0.84em;
                   color: $muted;
                   background: $surface;
                   border: 1px solid $border;
-                  border-radius: 8px;
-                  padding: 8px 12px;
-                  margin-bottom: 14px;
+                  border-radius: 10px;
+                  padding: 9px 13px;
+                  margin-bottom: 16px;
+                }
+                .ov-hf {
+                  font-size: 0.78em;
+                  color: $muted;
+                  border-bottom: 1px solid $border;
+                  padding-bottom: 8px;
+                  margin-bottom: 16px;
+                }
+                .ov-hf-footer {
+                  font-size: 0.78em;
+                  color: $muted;
+                  border-top: 1px solid $border;
+                  padding-top: 8px;
+                  margin-top: 22px;
+                }
+                .ov-paper {
+                  background: $bg;
+                  border: 1px solid $border;
+                  border-radius: 12px;
+                  padding: 20px 22px;
+                  box-shadow: 0 2px 10px rgba(0,0,0,0.06);
                 }
                 $extraCss
               </style>
             </head>
-            <body>$bodyHtml</body>
+            <body><div class="ov-doc-container">$bodyHtml</div></body>
             </html>
         """.trimIndent()
     }
@@ -232,6 +289,7 @@ object StructuredParsers {
         val out = StringBuilder()
         var i = 0
         var inCodeBlock = false
+        var codeLang = ""
         val codeBuffer = StringBuilder()
         var listType: String? = null // "ul" or "ol"
 
@@ -249,10 +307,17 @@ object StructuredParsers {
             if (trimmed.startsWith("```")) {
                 closeList()
                 if (inCodeBlock) {
-                    out.append("<pre><code>").append(escapeHtml(codeBuffer.toString().trimEnd('\n'))).append("</code></pre>\n")
+                    val escapedCode = escapeHtml(codeBuffer.toString().trimEnd('\n'))
+                    if (codeLang.isNotEmpty()) {
+                        out.append("""<div class="ov-code-block"><div class="ov-code-lang">${escapeHtml(codeLang)}</div><pre><code>$escapedCode</code></pre></div>""" + "\n")
+                    } else {
+                        out.append("<pre><code>$escapedCode</code></pre>\n")
+                    }
                     codeBuffer.clear()
+                    codeLang = ""
                     inCodeBlock = false
                 } else {
+                    codeLang = trimmed.removePrefix("```").trim().take(24)
                     inCodeBlock = true
                 }
                 i++
@@ -377,6 +442,13 @@ object StructuredParsers {
             val idx = codeTokens.size
             codeTokens.add("<code>${m.groupValues[1]}</code>")
             "\u0000CODE$idx\u0000"
+        }
+        // Safe inline data-URI images ![alt](data:image/...)
+        s = Regex("""!\[([^\]]*)\]\(([^)\s]+)\)""").replace(s) { m ->
+            val alt = m.groupValues[1]
+            val src = m.groupValues[2]
+            if (src.startsWith("data:image/")) """<img src="$src" alt="$alt"/>"""
+            else """<span style="opacity:0.7">[Image: $alt]</span>"""
         }
         // Safe links [label](url) — allow only http/https/mailto/#
         s = Regex("""\[([^\]]+)\]\(([^)\s]+)\)""").replace(s) { m ->
@@ -529,29 +601,103 @@ object StructuredParsers {
     }
 
     /**
-     * Pure-Kotlin RTF reader converting formatting groups (\b, \i, \ul, \par, \line, \tab,
-     * \'xx Windows-1252 escapes, and \uN? Unicode escapes) into safe offline HTML while skipping
-     * metadata/destination groups (\fonttbl, \colortbl, \stylesheet, \info, \pict, \*\...).
+     * Pure-Kotlin RTF reader converting formatting groups (\b, \i, \ul, \cfN color table,
+     * \fsN font sizes, \qc/\qr/\qj alignment, \par, \line, \tab, \'xx Windows-1252 escapes,
+     * and \uN? Unicode escapes) into safe offline HTML while skipping metadata groups.
      */
     fun rtfToHtml(rawRtf: String): String {
         val cp1252 = runCatching { Charset.forName("windows-1252") }.getOrDefault(Charsets.ISO_8859_1)
-        data class State(val bold: Boolean = false, val italic: Boolean = false, val underline: Boolean = false, val skip: Boolean = false)
+
+        // Parse optional \colortbl before rendering body
+        val colorTable = mutableListOf<String?>()
+        Regex("""\\colortbl\s*;?([^}]*)\}""").find(rawRtf)?.groupValues?.get(1)?.let { tbl ->
+            for (entry in tbl.split(';')) {
+                val r = Regex("""\\red(\d+)""").find(entry)?.groupValues?.get(1)?.toIntOrNull()
+                val g = Regex("""\\green(\d+)""").find(entry)?.groupValues?.get(1)?.toIntOrNull()
+                val b = Regex("""\\blue(\d+)""").find(entry)?.groupValues?.get(1)?.toIntOrNull()
+                if (r != null && g != null && b != null) {
+                    colorTable.add(String.format(java.util.Locale.US, "#%02X%02X%02X", r.coerceIn(0, 255), g.coerceIn(0, 255), b.coerceIn(0, 255)))
+                } else {
+                    colorTable.add(null)
+                }
+            }
+        }
+
+        data class State(
+            val bold: Boolean = false,
+            val italic: Boolean = false,
+            val underline: Boolean = false,
+            val colorHex: String? = null,
+            val fontSizeHalfPt: Int? = null,
+            val skip: Boolean = false
+        )
+
         val stack = ArrayDeque<State>()
         var state = State()
+        var align = "left"
         val out = StringBuilder("<p>")
+        var paraStartTagIdx = 0
+        var spanOpen = false
         var i = 0
         val skipDestinations = setOf(
             "fonttbl", "colortbl", "stylesheet", "info", "pict", "object",
             "header", "footer", "fldinst", "listtable", "listoverridetable", "revtbl", "themedata", "colorschememapping"
         )
 
+        fun applyCurrentParagraphAlign(newAlign: String) {
+            align = newAlign
+            val currentEnd = out.indexOf('>', paraStartTagIdx)
+            if (currentEnd > paraStartTagIdx) {
+                val openTag = if (align != "left") """<p style="text-align:$align">""" else "<p>"
+                out.replace(paraStartTagIdx, currentEnd + 1, openTag)
+            }
+        }
+
+        fun closeSpan() {
+            if (spanOpen) {
+                out.append("</span>")
+                spanOpen = false
+            }
+        }
+
         fun openStyle(prev: State, next: State) {
             if (prev.underline && !next.underline) out.append("</u>")
             if (prev.italic && !next.italic) out.append("</em>")
             if (prev.bold && !next.bold) out.append("</strong>")
+            if (prev.colorHex != next.colorHex || prev.fontSizeHalfPt != next.fontSizeHalfPt) {
+                closeSpan()
+                val styles = mutableListOf<String>()
+                next.colorHex?.let { styles.add("color:$it") }
+                next.fontSizeHalfPt?.let { hp ->
+                    val pt = (hp / 2.0).coerceIn(8.0, 48.0)
+                    styles.add("font-size:${pt}pt")
+                }
+                if (styles.isNotEmpty()) {
+                    out.append("""<span style="${styles.joinToString(";")}">""")
+                    spanOpen = true
+                }
+            }
             if (!prev.bold && next.bold) out.append("<strong>")
             if (!prev.italic && next.italic) out.append("<em>")
             if (!prev.underline && next.underline) out.append("<u>")
+        }
+
+        fun newParagraph() {
+            closeSpan()
+            out.append("</p>")
+            paraStartTagIdx = out.length
+            if (align != "left") out.append("""<p style="text-align:$align">""")
+            else out.append("<p>")
+            val styles = mutableListOf<String>()
+            state.colorHex?.let { styles.add("color:$it") }
+            state.fontSizeHalfPt?.let { hp ->
+                val pt = (hp / 2.0).coerceIn(8.0, 48.0)
+                styles.add("font-size:${pt}pt")
+            }
+            if (styles.isNotEmpty()) {
+                out.append("""<span style="${styles.joinToString(";")}">""")
+                spanOpen = true
+            }
         }
 
         while (i < rawRtf.length) {
@@ -590,7 +736,7 @@ object StructuredParsers {
                             i += 4
                         }
                         next == '\n' || next == '\r' -> {
-                            if (!state.skip) out.append("</p><p>")
+                            if (!state.skip) newParagraph()
                             i += 2
                         }
                         next.isLetter() -> {
@@ -610,7 +756,12 @@ object StructuredParsers {
                             } else if (!state.skip) {
                                 val prev = state
                                 when (word) {
-                                    "par", "pard" -> if (word == "par") out.append("</p><p>")
+                                    "pard" -> applyCurrentParagraphAlign("left")
+                                    "ql" -> applyCurrentParagraphAlign("left")
+                                    "qc" -> applyCurrentParagraphAlign("center")
+                                    "qr" -> applyCurrentParagraphAlign("right")
+                                    "qj" -> applyCurrentParagraphAlign("justify")
+                                    "par" -> newParagraph()
                                     "line" -> out.append("<br/>")
                                     "tab" -> out.append("&emsp;")
                                     "b" -> {
@@ -629,6 +780,16 @@ object StructuredParsers {
                                         state = state.copy(underline = false)
                                         openStyle(prev, state)
                                     }
+                                    "cf" -> {
+                                        val idx = (param ?: 0) - 1
+                                        val hex = if (idx in colorTable.indices) colorTable[idx] else null
+                                        state = state.copy(colorHex = hex)
+                                        openStyle(prev, state)
+                                    }
+                                    "fs" -> {
+                                        state = state.copy(fontSizeHalfPt = param?.takeIf { it in 12..120 })
+                                        openStyle(prev, state)
+                                    }
                                     "u" -> {
                                         if (param != null) {
                                             val code = if (param < 0) param + 65536 else param
@@ -636,13 +797,12 @@ object StructuredParsers {
                                                 out.append(escapeHtml(String(Character.toChars(code))))
                                             }
                                         }
-                                        // Skip fallback character (usually '?')
                                         if (k < rawRtf.length && rawRtf[k] != '\\' && rawRtf[k] != '{' && rawRtf[k] != '}') {
                                             k++
                                         }
                                     }
                                     "plain" -> {
-                                        state = state.copy(bold = false, italic = false, underline = false)
+                                        state = state.copy(bold = false, italic = false, underline = false, colorHex = null, fontSizeHalfPt = null)
                                         openStyle(prev, state)
                                     }
                                 }
@@ -660,9 +820,10 @@ object StructuredParsers {
             }
         }
         openStyle(state, State())
+        closeSpan()
         out.append("</p>")
         return out.toString()
-            .replace(Regex("""<p>\s*</p>"""), "")
+            .replace(Regex("""<p(?:\s+style="[^"]*")?>\s*</p>"""), "")
             .ifBlank { "<p>(Empty RTF document)</p>" }
     }
 }
