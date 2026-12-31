@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.oneview.app.core.designsystem.LocalOneViewColors
@@ -73,19 +74,42 @@ fun PdfContinuousViewer(
     onOpenWithAnotherApp: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val maxPageIndex = (session.pageCount - 1).coerceAtLeast(0)
     val listState = rememberLazyListState(
-        initialFirstVisibleItemIndex = currentPage.coerceIn(0, (session.pageCount - 1).coerceAtLeast(0))
+        initialFirstVisibleItemIndex = currentPage.coerceIn(0, maxPageIndex)
     )
+    val orientation = LocalConfiguration.current.orientation
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val canvasBg = if (isDark) Color(0xFF0A0E17) else Color(0xFFE9EDF3)
     var lastRequestedJump by remember(session) { mutableStateOf(currentPage) }
+    var userHasScrolled by remember(session) { mutableStateOf(false) }
+    var programmaticScroll by remember(session) { mutableStateOf(false) }
 
     // Scroll programmatically when user picks a page from Jump / Thumbnails / Prev / Next
     LaunchedEffect(session, currentPage) {
-        val visible = listState.firstVisibleItemIndex
-        if (currentPage != visible && currentPage != lastRequestedJump) {
+        if (currentPage != lastRequestedJump) {
+            userHasScrolled = false
             lastRequestedJump = currentPage
-            listState.scrollToItem(currentPage.coerceIn(0, (session.pageCount - 1).coerceAtLeast(0)))
+            programmaticScroll = true
+            try {
+                listState.scrollToItem(currentPage.coerceIn(0, maxPageIndex))
+            } finally {
+                programmaticScroll = false
+            }
+        }
+    }
+
+    // Re-anchor the active page after orientation changes so tall portrait pages
+    // in landscape view do not push the active page out of the viewport.
+    LaunchedEffect(session, orientation) {
+        userHasScrolled = false
+        val target = currentPage.coerceIn(0, maxPageIndex)
+        lastRequestedJump = target
+        programmaticScroll = true
+        try {
+            listState.scrollToItem(target)
+        } finally {
+            programmaticScroll = false
         }
     }
 
@@ -100,15 +124,33 @@ fun PdfContinuousViewer(
                 val center = item.offset + item.size / 2
                 kotlin.math.abs(center - viewportCenter)
             }
-            (best?.index ?: listState.firstVisibleItemIndex)
-                .coerceIn(0, (session.pageCount - 1).coerceAtLeast(0))
+            (best?.index ?: listState.firstVisibleItemIndex).coerceIn(0, maxPageIndex)
+        }
+    }
+
+    // Only let scroll position overwrite currentPage when driven by an actual user scroll
+    val isScrolling = listState.isScrollInProgress
+    LaunchedEffect(isScrolling) {
+        if (programmaticScroll) return@LaunchedEffect
+        if (isScrolling) {
+            userHasScrolled = true
+        } else if (userHasScrolled) {
+            val page = detectedPage
+            if (page != null && page != currentPage) {
+                lastRequestedJump = page
+                onVisiblePageChange(page)
+            }
+            userHasScrolled = false
         }
     }
 
     LaunchedEffect(detectedPage) {
+        if (!userHasScrolled || programmaticScroll) return@LaunchedEffect
         val page = detectedPage ?: return@LaunchedEffect
-        lastRequestedJump = page
-        onVisiblePageChange(page)
+        if (page != currentPage) {
+            lastRequestedJump = page
+            onVisiblePageChange(page)
+        }
     }
 
     val latestScale by androidx.compose.runtime.rememberUpdatedState(scale)

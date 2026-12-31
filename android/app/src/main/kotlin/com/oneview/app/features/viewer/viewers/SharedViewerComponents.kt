@@ -340,7 +340,7 @@ fun PageJumpDialog(
                 ),
                 keyboardActions = KeyboardActions(
                     onGo = {
-                        if (valid && parsed != null) {
+                        if (parsed != null && parsed in 1..totalPages) {
                             onJumpToZeroBased(parsed - 1)
                             onDismiss()
                         }
