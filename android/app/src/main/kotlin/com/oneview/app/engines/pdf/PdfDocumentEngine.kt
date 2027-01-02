@@ -157,7 +157,7 @@ class PdfDocumentEngine(
 
             val elapsed = SystemClock.elapsedRealtime() - startMs
             Log.i(TAG, "PDF opened successfully: pages=$count, viaTemp=${tempFile != null}, openMs=$elapsed")
-            LoadResult.Success(PdfDocumentSession(metadata, renderer, pfd!!, tempFile))
+            LoadResult.Success(PdfDocumentSession(metadata, PdfPages(renderer, pfd!!, tempFile)))
         } catch (ce: CancellationException) {
             runCatching { renderer?.close() }
             runCatching { pfd?.close() }
@@ -180,9 +180,7 @@ class PdfDocumentEngine(
 
 class PdfDocumentSession(
     override val metadata: DocumentMetadata,
-    private val renderer: PdfRenderer,
-    private val pfd: ParcelFileDescriptor,
-    private val tempFile: File?
+    private val pages: PageSource
 ) : DocumentSession {
 
     companion object {
@@ -197,7 +195,7 @@ class PdfDocumentSession(
     @Volatile private var closed = false
 
     override val engineId: EngineId = EngineId.PDF_RENDERER
-    override val pageCount: Int = renderer.pageCount
+    override val pageCount: Int = pages.pageCount
     override val supportsSearch: Boolean = false
     override val supportsPassword: Boolean = Build.VERSION.SDK_INT >= 35
 
@@ -217,11 +215,10 @@ class PdfDocumentSession(
                     pageSizeCache[safeIndex]?.let { return@withContext it }
                 }
                 runCatching {
-                    renderer.openPage(safeIndex).use { page ->
-                        val size = page.width.coerceAtLeast(1) to page.height.coerceAtLeast(1)
-                        synchronized(pageSizeCache) { pageSizeCache[safeIndex] = size }
-                        size
-                    }
+                    val (w, h) = pages.size(safeIndex)
+                    val size = w.coerceAtLeast(1) to h.coerceAtLeast(1)
+                    synchronized(pageSizeCache) { pageSizeCache[safeIndex] = size }
+                    size
                 }.getOrDefault(612 to 792)
             }
         }
@@ -239,21 +236,14 @@ class PdfDocumentSession(
             nativeLock.withLock {
                 if (closed) return@withContext Result.failure(ClosedPdfSessionException())
                 try {
-                    renderer.openPage(safeIndex).use { page ->
-                        val dims = PdfRenderMath.calculateRenderDimensions(
-                            page.width.coerceAtLeast(1),
-                            page.height.coerceAtLeast(1),
-                            targetWidthPx.coerceIn(120, 360)
-                        )
-                        val bmp = Bitmap.createBitmap(dims.widthPx, dims.heightPx, Bitmap.Config.ARGB_8888)
-                        bmp.eraseColor(Color.WHITE)
-                        page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                        synchronized(pageSizeCache) {
-                            pageSizeCache[safeIndex] = page.width.coerceAtLeast(1) to page.height.coerceAtLeast(1)
-                        }
-                        thumbCache.put(safeIndex, bmp)
-                        Result.success(bmp)
-                    }
+                    val size = pages.size(safeIndex).let { (w, h) -> w.coerceAtLeast(1) to h.coerceAtLeast(1) }
+                    val dims = PdfRenderMath.calculateRenderDimensions(size.first, size.second, targetWidthPx.coerceIn(120, 360))
+                    val bmp = Bitmap.createBitmap(dims.widthPx, dims.heightPx, Bitmap.Config.ARGB_8888)
+                    bmp.eraseColor(Color.WHITE)
+                    pages.draw(safeIndex, bmp)
+                    synchronized(pageSizeCache) { pageSizeCache[safeIndex] = size }
+                    thumbCache.put(safeIndex, bmp)
+                    Result.success(bmp)
                 } catch (ce: CancellationException) {
                     throw ce
                 } catch (t: Throwable) {
@@ -283,9 +273,8 @@ class PdfDocumentSession(
                         return@withContext Result.success(cached)
                     }
 
-                    renderer.openPage(safeIndex).use { page ->
-                        val pageW = page.width
-                        val pageH = page.height
+                    run {
+                        val (pageW, pageH) = pages.size(safeIndex)
                         if (pageW <= 0 || pageH <= 0) {
                             throw IllegalArgumentException("Invalid PDF page dimensions: ${pageW}x${pageH}")
                         }
@@ -299,7 +288,7 @@ class PdfDocumentSession(
                             try {
                                 bmp = Bitmap.createBitmap(dims.widthPx, dims.heightPx, Bitmap.Config.ARGB_8888)
                                 bmp.eraseColor(Color.WHITE)
-                                page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                pages.draw(safeIndex, bmp)
                                 val elapsed = SystemClock.elapsedRealtime() - startMs
                                 Log.i(
                                     TAG,
@@ -337,19 +326,13 @@ class PdfDocumentSession(
         runCatching { thumbCache.evictAll() }
         if (nativeLock.tryLock()) {
             try {
-                runCatching { renderer.close() }
-                runCatching { pfd.close() }
-                runCatching { tempFile?.delete() }
+                pages.close()
             } finally {
                 nativeLock.unlock()
             }
         } else {
             Thread({
-                nativeLock.withLock {
-                    runCatching { renderer.close() }
-                    runCatching { pfd.close() }
-                    runCatching { tempFile?.delete() }
-                }
+                nativeLock.withLock { pages.close() }
             }, "oneview-pdf-close").apply {
                 isDaemon = true
                 start()

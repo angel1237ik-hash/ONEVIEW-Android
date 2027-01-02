@@ -12,8 +12,6 @@ import com.oneview.app.engines.structured.SpreadsheetCellMeta
 import com.oneview.app.engines.structured.StructuredParsers
 import org.w3c.dom.Element
 import java.io.InputStream
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.util.Base64
 import java.util.Locale
 
@@ -86,21 +84,29 @@ object OfficeParsers {
         if (!headerText.isNullOrBlank()) {
             out.append("""<div class="ov-hf">${StructuredParsers.escapeHtml(headerText)}</div>""" + "\n")
         }
-        var inList = false
-        for (child in body.childElements()) {
+        val numbering = DocxNumbering(findIgnoreCase(entries, "word/numbering.xml"))
+        val lists = ArrayDeque<String>() // open "ul"/"ol" tags, one per nesting level
+        fun closeLists(downTo: Int = 0) {
+            while (lists.size > downTo) out.append("</").append(lists.removeLast()).append(">\n")
+        }
+        for (child in docxBlocks(body)) {
             val tag = child.localName ?: child.tagName.substringAfter(':')
             when (tag) {
                 "p" -> {
                     val pPr = child.firstChildLocal("pPr")
-                    val isListItem = pPr?.firstChildLocal("numPr") != null
-                    if (isListItem && !inList) {
-                        out.append("<ul>\n")
-                        inList = true
-                    } else if (!isListItem && inList) {
-                        out.append("</ul>\n")
-                        inList = false
-                    }
                     val styleVal = pPr?.firstChildLocal("pStyle")?.attrLocal("val").orEmpty()
+                    val listItem = numbering.next(pPr?.firstChildLocal("numPr"), styleVal)
+                    if (listItem == null) {
+                        closeLists()
+                    } else {
+                        closeLists(downTo = listItem.level + 1)
+                        val listTag = if (listItem.cssStyle != null) "ol" else "ul"
+                        if (lists.size == listItem.level + 1 && lists.last() != listTag) closeLists(downTo = listItem.level)
+                        while (lists.size <= listItem.level) {
+                            out.append("<$listTag>\n")
+                            lists.addLast(listTag)
+                        }
+                    }
                     val headingLevel = when {
                         styleVal.equals("Title", ignoreCase = true) -> 1
                         Regex("heading\\s*([1-6])", RegexOption.IGNORE_CASE).containsMatchIn(styleVal) ->
@@ -115,22 +121,19 @@ object OfficeParsers {
                     }
                     val inner = renderDocxParagraphRuns(child, rels, entries)
                     when {
-                        isListItem -> out.append("<li$alignAttr>").append(inner).append("</li>\n")
+                        listItem != null -> out.append("<li${listItem.attributes(alignAttr)}>").append(inner).append("</li>\n")
                         headingLevel != null -> out.append("<h$headingLevel$alignAttr>").append(inner).append("</h$headingLevel>\n")
                         inner.isBlank() -> out.append("<p>&nbsp;</p>\n")
                         else -> out.append("<p$alignAttr>").append(inner).append("</p>\n")
                     }
                 }
                 "tbl" -> {
-                    if (inList) {
-                        out.append("</ul>\n")
-                        inList = false
-                    }
+                    closeLists()
                     out.append(renderDocxTable(child, rels, entries))
                 }
             }
         }
-        if (inList) out.append("</ul>\n")
+        closeLists()
         if (!footerText.isNullOrBlank()) {
             out.append("""<div class="ov-hf-footer">${StructuredParsers.escapeHtml(footerText)}</div>""" + "\n")
         }
@@ -145,12 +148,93 @@ object OfficeParsers {
     private fun extractDocxPartPlainText(xmlBytes: ByteArray): String? {
         return runCatching {
             val doc = SafeXmlParser.parse(xmlBytes)
-            doc.documentElement.descendantsByLocalName("t")
-                .map { it.textContent.orEmpty().trim() }
-                .filter { it.isNotEmpty() }
+            paragraphTexts(doc.documentElement)
                 .joinToString(" ")
                 .takeIf { it.isNotEmpty() && it.length <= 240 }
         }.getOrNull()
+    }
+
+    /** Text of each paragraph; runs are joined as-is because a single word is often split across runs. */
+    private fun paragraphTexts(root: Element): List<String> = root.descendantsByLocalName("p")
+        .map { p -> p.descendantsByLocalName("t").joinToString("") { it.textContent.orEmpty() }.trim() }
+        .filter { it.isNotEmpty() }
+
+    /** Paragraphs and tables of a container, looking inside content controls and tracked insertions. */
+    private fun docxBlocks(container: Element): List<Element> = container.childElements().flatMap { child ->
+        when (child.localName ?: child.tagName.substringAfter(':')) {
+            "p", "tbl" -> listOf(child)
+            "sdt", "sdtContent", "customXml", "ins", "moveTo" -> docxBlocks(child)
+            else -> emptyList()
+        }
+    }
+
+    private data class DocxListItem(val level: Int, val number: Int, val cssStyle: String?) {
+        fun attributes(alignAttr: String): String {
+            if (cssStyle == null) return alignAttr
+            val align = alignAttr.substringAfter("style=\"", "").substringBefore('"')
+            val style = listOf(align, if (cssStyle == "decimal") "" else "list-style-type:$cssStyle")
+                .filter { it.isNotEmpty() }
+                .joinToString(";")
+            return " value=\"$number\"" + if (style.isEmpty()) "" else " style=\"$style\""
+        }
+    }
+
+    /** Resolves list paragraphs to bullets or numbers; counters go on across interrupting text, as in Word. */
+    private class DocxNumbering(numberingBytes: ByteArray?) {
+        private class Level(val format: String, val start: Int)
+
+        private val levelsByNumId = HashMap<String, Map<Int, Level>>()
+        private val counters = HashMap<String, IntArray>()
+
+        init {
+            val root = numberingBytes?.let { runCatching { SafeXmlParser.parse(it).documentElement }.getOrNull() }
+            if (root != null) {
+                val abstractLevels = root.childElements("abstractNum").associate { abs ->
+                    abs.attrLocal("abstractNumId") to abs.childElements("lvl").associate { lvl ->
+                        (lvl.attrLocal("ilvl")?.toIntOrNull() ?: 0) to Level(
+                            format = lvl.firstChildLocal("numFmt")?.attrLocal("val") ?: "bullet",
+                            start = lvl.firstChildLocal("start")?.attrLocal("val")?.toIntOrNull() ?: 1
+                        )
+                    }
+                }
+                root.childElements("num").forEach { num ->
+                    val id = num.attrLocal("numId") ?: return@forEach
+                    levelsByNumId[id] = abstractLevels[num.firstChildLocal("abstractNumId")?.attrLocal("val")].orEmpty()
+                }
+            }
+        }
+
+        fun next(numPr: Element?, styleId: String): DocxListItem? {
+            val numId = numPr?.firstChildLocal("numId")?.attrLocal("val")
+            if (numId == "0") return null // explicitly "no list"
+            val level: Int
+            val key: String
+            val definition: Level?
+            if (numPr != null) {
+                level = numPr.firstChildLocal("ilvl")?.attrLocal("val")?.toIntOrNull()?.coerceIn(0, 8) ?: 0
+                key = numId.orEmpty()
+                definition = levelsByNumId[numId]?.get(level)
+            } else {
+                // Word's built-in list styles keep their numbering in styles.xml
+                val match = Regex("^List(Bullet|Number)([2-5]?)$", RegexOption.IGNORE_CASE).find(styleId) ?: return null
+                level = (match.groupValues[2].toIntOrNull() ?: 1) - 1
+                key = "style"
+                definition = if (match.groupValues[1].equals("Number", ignoreCase = true)) Level("decimal", 1) else null
+            }
+            val css = when (definition?.format) {
+                null, "bullet", "none" -> null
+                "lowerLetter" -> "lower-alpha"
+                "upperLetter" -> "upper-alpha"
+                "lowerRoman" -> "lower-roman"
+                "upperRoman" -> "upper-roman"
+                else -> "decimal"
+            }
+            val counts = counters.getOrPut(key) { IntArray(9) { -1 } }
+            val start = definition?.start ?: 1
+            counts[level] = if (counts[level] < 0) start else counts[level] + 1
+            for (deeper in level + 1..8) counts[deeper] = -1
+            return DocxListItem(level, counts[level], css)
+        }
     }
 
     private fun renderDocxParagraphRuns(
@@ -165,7 +249,7 @@ object OfficeParsers {
                 "r" -> sb.append(renderDocxRun(child, rels, entries))
                 "hyperlink" -> {
                     val rid = child.attrRel("id")
-                    val inner = child.childElements("r").joinToString("") { renderDocxRun(it, rels, entries) }
+                    val inner = renderDocxParagraphRuns(child, rels, entries)
                     val target = rid?.let { rels[it] }
                     if (target != null && (target.startsWith("https://") || target.startsWith("http://"))) {
                         sb.append("""<a href="${StructuredParsers.escapeHtml(target)}">$inner</a>""")
@@ -173,6 +257,9 @@ object OfficeParsers {
                         sb.append(inner)
                     }
                 }
+                // Wrappers around ordinary runs; tracked deletions (w:del, w:moveFrom) stay hidden.
+                "ins", "moveTo", "smartTag", "fldSimple", "sdt", "sdtContent", "customXml", "dir", "bdo" ->
+                    sb.append(renderDocxParagraphRuns(child, rels, entries))
             }
         }
         return sb.toString()
@@ -193,9 +280,19 @@ object OfficeParsers {
         val shadingHex = normalizeHexColor(rPr?.firstChildLocal("shd")?.attrLocal("fill"))
 
         val sb = StringBuilder()
-        for (child in r.childElements()) {
+        // Newer drawings are wrapped with a fallback copy; use the first variant only.
+        val content = r.childElements().flatMap { child ->
+            if ((child.localName ?: child.tagName.substringAfter(':')) == "AlternateContent") {
+                (child.firstChildLocal("Choice") ?: child.firstChildLocal("Fallback"))?.childElements().orEmpty()
+            } else {
+                listOf(child)
+            }
+        }
+        for (child in content) {
             val tag = child.localName ?: child.tagName.substringAfter(':')
             when (tag) {
+                "noBreakHyphen" -> sb.append('\u2011')
+                "cr" -> sb.append("<br/>")
                 "t" -> sb.append(StructuredParsers.escapeHtml(child.textContent.orEmpty()))
                 "tab" -> sb.append("&emsp;")
                 "br" -> {
@@ -208,6 +305,12 @@ object OfficeParsers {
                     val imgPath = embedId?.let { rels[it] }
                     if (imgPath != null) {
                         toInlineImgTag(entries, imgPath)?.let { sb.append(it) }
+                    }
+                    child.descendantsByLocalName("txbxContent").firstOrNull()?.let { textBox ->
+                        val lines = docxBlocks(textBox).filter { it.localName == "p" }
+                            .map { renderDocxParagraphRuns(it, rels, entries) }
+                            .filter { it.isNotBlank() }
+                        if (lines.isNotEmpty()) sb.append(lines.joinToString("<br/>", prefix = "<br/>", postfix = "<br/>"))
                     }
                 }
             }
@@ -244,7 +347,10 @@ object OfficeParsers {
                 val fillHex = normalizeHexColor(tcPr?.firstChildLocal("shd")?.attrLocal("fill"))
                 val colspanAttr = if (gridSpan != null) " colspan=\"$gridSpan\"" else ""
                 val styleAttr = if (fillHex != null) " style=\"background-color:$fillHex\"" else ""
-                val cellHtml = tc.childElements("p").joinToString("<br/>") { renderDocxParagraphRuns(it, rels, entries) }
+                val cellHtml = docxBlocks(tc).joinToString("<br/>") { block ->
+                    if (block.localName == "tbl") renderDocxTable(block, rels, entries)
+                    else renderDocxParagraphRuns(block, rels, entries)
+                }
                 sb.append("<$cellTag$colspanAttr$styleAttr>$cellHtml</$cellTag>")
             }
             sb.append("</tr>")
@@ -275,7 +381,14 @@ object OfficeParsers {
         findIgnoreCase(entries, "xl/sharedStrings.xml")?.let { ssBytes ->
             val ssDoc = SafeXmlParser.parse(ssBytes)
             for (si in ssDoc.documentElement.childElements("si")) {
-                val text = si.descendantsByLocalName("t").joinToString("") { it.textContent.orEmpty() }
+                // Direct text and rich-text runs, but not the phonetic guide (rPh) of East Asian text
+                val text = si.childElements().joinToString("") { part ->
+                    when (part.localName) {
+                        "t" -> part.textContent.orEmpty()
+                        "r" -> part.firstChildLocal("t")?.textContent.orEmpty()
+                        else -> ""
+                    }
+                }
                 sharedStrings.add(text)
             }
         }
@@ -284,6 +397,7 @@ object OfficeParsers {
         val styles = parseXlsxStyles(findIgnoreCase(entries, "xl/styles.xml"))
 
         val wbDoc = SafeXmlParser.parse(wbBytes)
+        val uses1904Dates = wbDoc.documentElement.firstChildLocal("workbookPr")?.attrLocal("date1904") in setOf("1", "true")
         val sheetEls = wbDoc.documentElement.firstChildLocal("sheets")?.childElements("sheet").orEmpty()
         val sheets = mutableListOf<ParsedTableData>()
 
@@ -292,13 +406,13 @@ object OfficeParsers {
             val rid = sheetEl.attrRel("id")
             val targetPath = (rid?.let { wbRels[it] }) ?: "xl/worksheets/sheet${idx + 1}.xml"
             val wsBytes = findIgnoreCase(entries, targetPath) ?: return@forEachIndexed
-            sheets.add(parseXlsxWorksheet(name, wsBytes, sharedStrings, styles))
+            sheets.add(parseXlsxWorksheet(name, wsBytes, sharedStrings, styles, uses1904Dates))
         }
 
         if (sheets.isEmpty()) {
             val wsEntries = entries.keys.filter { it.lowercase().startsWith("xl/worksheets/sheet") && it.lowercase().endsWith(".xml") }.sorted()
             wsEntries.forEachIndexed { idx, path ->
-                sheets.add(parseXlsxWorksheet("Sheet ${idx + 1}", entries[path]!!, sharedStrings, styles))
+                sheets.add(parseXlsxWorksheet("Sheet ${idx + 1}", entries[path]!!, sharedStrings, styles, uses1904Dates))
             }
         }
 
@@ -374,51 +488,12 @@ object OfficeParsers {
         }.getOrDefault(emptyList())
     }
 
-    private fun formatXlsxNumericValue(rawVal: String, style: XlsxCellStyle?): String {
-        val num = rawVal.toDoubleOrNull() ?: return rawVal
-        if (style == null) return rawVal
-        val fmtId = style.numFmtId
-        val code = style.numFmtCode.orEmpty()
-        val lowerCode = code.lowercase(Locale.US)
-
-        // Built-in & custom percentage formats
-        if (fmtId in setOf(9, 10) || lowerCode.contains('%')) {
-            val decimals = if (fmtId == 10 || lowerCode.contains("0.00")) 2 else if (lowerCode.contains("0.0")) 1 else 0
-            return String.format(Locale.US, "%.${decimals}f%%", num * 100.0)
-        }
-        // Common Excel built-in date formats (14..22, 45..47) or custom date pattern
-        val looksDate = fmtId in 14..17 || fmtId == 22 ||
-            (lowerCode.contains('y') && lowerCode.contains('m') && lowerCode.contains('d'))
-        if (looksDate && num in 1.0..100000.0) {
-            return runCatching {
-                val date = LocalDate.of(1899, 12, 30).plusDays(num.toLong())
-                date.format(DateTimeFormatter.ISO_LOCAL_DATE)
-            }.getOrDefault(rawVal)
-        }
-        // Currency formats
-        if (lowerCode.contains('$') || fmtId in setOf(5, 6, 7, 8, 42, 44)) {
-            return String.format(Locale.US, "$%,.2f", num)
-        }
-        if (lowerCode.contains('€')) {
-            return String.format(Locale.US, "€%,.2f", num)
-        }
-        if (lowerCode.contains('£')) {
-            return String.format(Locale.US, "£%,.2f", num)
-        }
-        if (fmtId in setOf(2, 4) || lowerCode.contains("#,##0.00")) {
-            return String.format(Locale.US, "%,.2f", num)
-        }
-        if (fmtId == 3 || lowerCode.contains("#,##0")) {
-            return String.format(Locale.US, "%,.0f", num)
-        }
-        return rawVal
-    }
-
     private fun parseXlsxWorksheet(
         name: String,
         wsBytes: ByteArray,
         sharedStrings: List<String>,
-        styles: List<XlsxCellStyle> = emptyList()
+        styles: List<XlsxCellStyle> = emptyList(),
+        uses1904Dates: Boolean = false
     ): ParsedTableData {
         val doc = SafeXmlParser.parse(wsBytes)
         val root = doc.documentElement
@@ -448,11 +523,13 @@ object OfficeParsers {
         var truncated = false
 
         for (rowEl in sheetData.childElements("row")) {
-            val rowIdx = rows.size
+            // Blank rows are left out of the file, so the position comes from the row's own number.
+            val rowIdx = maxOf(rows.size, (rowEl.attrLocal("r")?.toIntOrNull() ?: 0) - 1)
             if (rowIdx >= MAX_SHEET_ROWS) {
                 truncated = true
                 break
             }
+            while (rows.size < rowIdx) rows.add(emptyList())
             val rowCells = sortedMapOf<Int, String>()
             var nextCol = 0
             for (c in rowEl.childElements("c")) {
@@ -474,7 +551,7 @@ object OfficeParsers {
                         ?.joinToString("") { it.textContent.orEmpty() }.orEmpty()
                     "b" -> if (rawVal == "1") "TRUE" else "FALSE"
                     "str" -> rawVal
-                    else -> formatXlsxNumericValue(rawVal, style)
+                    else -> SpreadsheetNumberFormat.format(rawVal, style?.numFmtId ?: 0, style?.numFmtCode, uses1904Dates)
                 }
                 rowCells[colIdx] = value
                 if (colIdx + 1 > maxCols) maxCols = colIdx + 1
@@ -565,7 +642,7 @@ object OfficeParsers {
                 ?.let { normalizeHexColor(it) }
 
             val spTree = sDoc.documentElement.descendantsByLocalName("spTree").firstOrNull() ?: sDoc.documentElement
-            for (child in spTree.childElements()) {
+            for (child in flattenShapeGroups(spTree, "grpSp")) {
                 val tag = child.localName ?: child.tagName.substringAfter(':')
                 when (tag) {
                     "sp" -> {
@@ -574,7 +651,9 @@ object OfficeParsers {
                         val isSubtitle = phType.equals("subTitle", true)
                         val paras = child.firstChildLocal("txBody")?.childElements("p").orEmpty()
                         val textLines = paras.mapNotNull { p ->
-                            val line = p.descendantsByLocalName("r").joinToString("") { r ->
+                            val line = p.childElements().joinToString("") { r ->
+                                if (r.localName == "br") return@joinToString "<br/>"
+                                if (r.localName != "r" && r.localName != "fld") return@joinToString ""
                                 val txt = StructuredParsers.escapeHtml(r.firstChildLocal("t")?.textContent.orEmpty())
                                 val rPr = r.firstChildLocal("rPr")
                                 val bold = rPr?.attrLocal("b") == "1"
@@ -587,12 +666,12 @@ object OfficeParsers {
                                 if (color != null && formatted.isNotEmpty()) formatted = """<span style="color:$color">$formatted</span>"""
                                 formatted
                             }.trim()
-                            line.takeIf { it.isNotEmpty() }
+                            line.takeIf { it.replace("<br/>", "").isNotBlank() }
                         }
                         if (textLines.isNotEmpty()) {
                             when {
                                 isTitle && slideTitle == null -> {
-                                    slideTitle = textLines.first().replace(Regex("<[^>]+>"), "")
+                                    slideTitle = textLines.first().replace("<br/>", " ").replace(Regex("<[^>]+>"), "")
                                     html.append("<h2>${textLines.joinToString("<br/>")}</h2>\n")
                                 }
                                 isSubtitle -> {
@@ -621,9 +700,7 @@ object OfficeParsers {
                                 val cellTag = if (rIdx == 0) "th" else "td"
                                 html.append("<tr>")
                                 tr.childElements("tc").forEach { tc ->
-                                    val text = tc.descendantsByLocalName("t").joinToString(" ") {
-                                        StructuredParsers.escapeHtml(it.textContent.orEmpty())
-                                    }
+                                    val text = paragraphTexts(tc).joinToString("<br/>") { StructuredParsers.escapeHtml(it) }
                                     html.append("<$cellTag>$text</$cellTag>")
                                 }
                                 html.append("</tr>")
@@ -638,9 +715,10 @@ object OfficeParsers {
             val notesText = notesTarget?.let { findIgnoreCase(entries, it) }?.let { nBytes ->
                 runCatching {
                     val nDoc = SafeXmlParser.parse(nBytes)
-                    nDoc.documentElement.descendantsByLocalName("t")
-                        .map { it.textContent.orEmpty().trim() }
-                        .filter { it.isNotEmpty() }
+                    // The notes page also holds a slide-number box; prefer the actual notes text.
+                    val shapes = nDoc.documentElement.descendantsByLocalName("sp")
+                    val body = shapes.filter { sp -> sp.descendantsByLocalName("ph").any { it.attrLocal("type") == "body" } }
+                    (if (body.isNotEmpty()) body.flatMap { paragraphTexts(it) } else paragraphTexts(nDoc.documentElement))
                         .joinToString(" ")
                         .takeIf { it.isNotEmpty() }
                 }.getOrNull()
@@ -663,6 +741,17 @@ object OfficeParsers {
             fidelityNote = "Slide deck view: preserves slide aspect ratio, background colors, text colors/styles, tables, images, and speaker notes. Animations, transitions, and complex SmartArt layouts are simplified.",
             slides = slides
         )
+    }
+
+    /** Shapes in drawing order with nested groups opened up. */
+    private fun flattenShapeGroups(parent: Element, groupTag: String): List<Element> = parent.childElements().flatMap { child ->
+        when (child.localName ?: child.tagName.substringAfter(':')) {
+            groupTag -> flattenShapeGroups(child, groupTag)
+            "AlternateContent" ->
+                (child.firstChildLocal("Choice") ?: child.firstChildLocal("Fallback"))
+                    ?.let { flattenShapeGroups(it, groupTag) }.orEmpty()
+            else -> listOf(child)
+        }
     }
 
     fun parseOdt(input: InputStream): ParsedOfficeDocument.RichHtml {
@@ -700,21 +789,39 @@ object OfficeParsers {
                     }
                     out.append("</ul>\n")
                 }
+                // Containers that only group ordinary blocks
+                "section", "table-of-content", "illustration-index", "table-index", "alphabetical-index",
+                "user-index", "bibliography", "index-body", "index-title", "numbered-paragraph" ->
+                    renderOdfBlockChildren(el, entries, out)
                 "table" -> {
                     out.append("<table><tbody>")
-                    el.childElements("table-row").forEachIndexed { rIdx, tr ->
+                    odfRows(el).forEachIndexed { rIdx, tr ->
                         val cellTag = if (rIdx == 0) "th" else "td"
                         out.append("<tr>")
                         for (tc in tr.childElements("table-cell")) {
                             val cellBuf = StringBuilder()
                             renderOdfBlockChildren(tc, entries, cellBuf)
-                            out.append("<$cellTag>$cellBuf</$cellTag>")
+                            val spans = listOf("colspan" to "number-columns-spanned", "rowspan" to "number-rows-spanned")
+                                .joinToString("") { (html, odf) ->
+                                    val span = tc.attrLocal(odf)?.toIntOrNull()?.takeIf { it > 1 }
+                                    if (span != null) " $html=\"$span\"" else ""
+                                }
+                            out.append("<$cellTag$spans>$cellBuf</$cellTag>")
                         }
                         out.append("</tr>")
                     }
                     out.append("</tbody></table>\n")
                 }
             }
+        }
+    }
+
+    /** Table rows in order, including those inside header and group wrappers. */
+    private fun odfRows(table: Element): List<Element> = table.childElements().flatMap { child ->
+        when (child.localName ?: child.tagName.substringAfter(':')) {
+            "table-row" -> listOf(child)
+            "table-header-rows", "table-rows", "table-row-group" -> odfRows(child)
+            else -> emptyList()
         }
     }
 
@@ -738,6 +845,9 @@ object OfficeParsers {
                         "frame" -> {
                             child.firstChildLocal("image")?.attrLocal("href")?.let { href ->
                                 toInlineImgTag(entries, href)?.let { sb.append(it) }
+                            }
+                            child.firstChildLocal("text-box")?.childElements("p")?.forEach { p ->
+                                sb.append("<br/>").append(renderOdfInline(p, entries))
                             }
                         }
                         "a" -> {
@@ -770,35 +880,36 @@ object OfficeParsers {
             var maxCols = 0
             var truncated = false
 
-            for (rowEl in tbl.childElements("table-row")) {
-                if (rows.size >= MAX_SHEET_ROWS) {
-                    truncated = true
-                    break
-                }
+            var blankRows = 0 // only added once a later row has content, so trailing blanks cost nothing
+
+            for (rowEl in odfRows(tbl)) {
                 val rowVals = mutableListOf<String>()
                 val repeatRows = rowEl.attrLocal("number-rows-repeated")?.toIntOrNull()?.coerceAtLeast(1) ?: 1
-                val cells = rowEl.childElements("table-cell")
+                val cells = rowEl.childElements().filter { it.localName == "table-cell" || it.localName == "covered-table-cell" }
                 for (c in cells) {
                     val repeatCols = c.attrLocal("number-columns-repeated")?.toIntOrNull()?.coerceAtLeast(1) ?: 1
                     val cellText = c.childElements("p").joinToString("\n") { it.textContent.orEmpty() }
                         .ifEmpty { c.attrLocal("value").orEmpty() }
-                    val safeRepeat = repeatCols.coerceAtMost(MAX_SHEET_COLS - rowVals.size)
-                    // Avoid expanding huge trailing empty columns
-                    if (cellText.isEmpty() && safeRepeat > 8 && rowVals.size >= maxCols) break
-                    repeat(safeRepeat.coerceAtLeast(0)) {
-                        if (rowVals.size < MAX_SHEET_COLS) rowVals.add(cellText) else truncated = true
-                    }
+                    val fitting = repeatCols.coerceAtMost(MAX_SHEET_COLS - rowVals.size)
+                    repeat(fitting) { rowVals.add(cellText) }
+                    if (fitting < repeatCols && cellText.isNotEmpty()) truncated = true
                 }
-                if (rowVals.any { it.isNotEmpty() } || rows.isNotEmpty()) {
-                    if (rowVals.size > maxCols) maxCols = rowVals.size
-                    val safeRowRepeat = if (rowVals.all { it.isEmpty() }) minOf(repeatRows, 2) else minOf(repeatRows, MAX_SHEET_ROWS - rows.size)
-                    repeat(safeRowRepeat) {
-                        rows.add(rowVals.toList())
-                    }
+                while (rowVals.isNotEmpty() && rowVals.last().isEmpty()) rowVals.removeAt(rowVals.lastIndex)
+                if (rowVals.isEmpty()) {
+                    blankRows = (blankRows + repeatRows).coerceIn(0, MAX_SHEET_ROWS)
+                    continue
                 }
+                if (rows.size + blankRows >= MAX_SHEET_ROWS) {
+                    truncated = true
+                    break
+                }
+                repeat(blankRows) { rows.add(emptyList()) }
+                blankRows = 0
+                maxCols = maxOf(maxCols, rowVals.size)
+                val fittingRows = minOf(repeatRows, MAX_SHEET_ROWS - rows.size)
+                if (fittingRows < repeatRows) truncated = true
+                repeat(fittingRows) { rows.add(rowVals) }
             }
-            // Trim trailing completely empty rows
-            while (rows.isNotEmpty() && rows.last().all { it.isEmpty() }) rows.removeAt(rows.lastIndex)
             val norm = rows.map { r -> if (r.size < maxCols) r + List(maxCols - r.size) { "" } else r }
             sheets.add(ParsedTableData(name, norm, maxCols, truncated, "ODS"))
         }
@@ -826,7 +937,7 @@ object OfficeParsers {
             val title = page.attrLocal("name") ?: "Slide ${idx + 1}"
             val html = StringBuilder()
             var notes: String? = null
-            for (el in page.childElements()) {
+            for (el in flattenShapeGroups(page, "g")) {
                 val tag = el.localName ?: el.tagName.substringAfter(':')
                 when (tag) {
                     "frame" -> {
@@ -837,6 +948,7 @@ object OfficeParsers {
                             toInlineImgTag(entries, href)?.let { html.append(it) }
                         }
                     }
+                    "custom-shape", "rect", "ellipse" -> renderOdfBlockChildren(el, entries, html)
                     "notes" -> {
                         notes = el.descendantsByLocalName("p")
                             .map { it.textContent.orEmpty().trim() }
@@ -878,7 +990,9 @@ object OfficeParsers {
                     lower.endsWith(".bmp")
             },
             maxEntryBytes = 12L * 1024L * 1024L,
-            maxTotalBytes = 64L * 1024L * 1024L
+            maxTotalBytes = 64L * 1024L * 1024L,
+            optional = SafeZipReader::isImagePath,
+            maxOptionalEntryBytes = MAX_INLINE_IMAGE_BYTES.toLong()
         )
     }
 

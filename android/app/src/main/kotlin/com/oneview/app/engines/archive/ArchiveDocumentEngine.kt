@@ -15,9 +15,13 @@ import com.oneview.app.core.model.DocumentError
 import com.oneview.app.core.model.DocumentMetadata
 import com.oneview.app.core.model.EngineId
 import com.oneview.app.core.model.LoadResult
+import com.oneview.app.engines.extra.PackageArchives
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.apache.commons.compress.utils.SeekableInMemoryByteChannel
+import java.io.FileInputStream
 import java.io.FileNotFoundException
+import java.nio.channels.SeekableByteChannel
 import java.util.zip.ZipException
 
 sealed interface ArchivePreviewContent {
@@ -26,7 +30,16 @@ sealed interface ArchivePreviewContent {
     data class UnsupportedPreview(val entryName: String, val reason: String) : ArchivePreviewContent
 }
 
-enum class ArchiveContainerKind { ZIP, TAR_OR_TGZ, STANDALONE_GZIP }
+enum class ArchiveContainerKind { ZIP, TAR_OR_TGZ, STANDALONE_GZIP, SEVEN_ZIP, RAR, PACKAGE }
+
+/** 7-Zip needs random access; providers that only stream are read into memory instead. */
+private fun <T> ContentResolver.withChannel(uri: Uri, block: (SeekableByteChannel) -> T): T? {
+    openFileDescriptor(uri, "r")?.use { descriptor ->
+        if (descriptor.statSize > 0) return FileInputStream(descriptor.fileDescriptor).channel.use(block)
+    }
+    val bytes = openInputStream(uri)?.use { SafeZipReader.readBounded(it, 64L * 1024 * 1024) } ?: return null
+    return block(SeekableInMemoryByteChannel(bytes))
+}
 
 /**
  * Real offline archive inspector & safe in-memory entry previewer for ZIP, CBZ, JAR, TAR, GZ, and TGZ.
@@ -39,7 +52,7 @@ class ArchiveDocumentEngine(
     override val engineId: EngineId = EngineId.ARCHIVE_ENGINE
     override val displayName: String = "Safe Archive Browser"
     override val capabilityLevel: CapabilityLevel = CapabilityLevel.LEVEL_2
-    override val supportedExtensions: Set<String> = setOf("zip", "cbz", "jar", "tar", "gz", "tgz")
+    override val supportedExtensions: Set<String> = setOf("zip", "cbz", "jar", "tar", "gz", "tgz", "7z", "rar", "bz2", "xz")
     override val isEditable: Boolean = false
 
     override fun canHandle(metadata: DocumentMetadata): Boolean =
@@ -56,8 +69,18 @@ class ArchiveDocumentEngine(
             val isGz = ext == "gz" || isTarGzHint || metadata.detectedMimeType in setOf("application/gzip", "application/x-gzip")
             val isTar = ext == "tar" || metadata.detectedMimeType == "application/x-tar"
 
-            val (listing, kind) = contentResolver.openInputStream(uri)?.use { stream ->
+            val type = metadata.detectedMimeType
+            val opened = if (type == "application/x-7z-compressed") {
+                contentResolver.withChannel(uri, ExtendedArchives::list7z)?.let { it to ArchiveContainerKind.SEVEN_ZIP }
+            } else if (type == "application/x-unix-package" || ext == "iso") {
+                contentResolver.withChannel(uri, PackageArchives::list)?.let { it to ArchiveContainerKind.PACKAGE }
+            } else contentResolver.openInputStream(uri)?.use { stream ->
                 when {
+                    type == "application/vnd.rar" -> ExtendedArchives.listRar(stream) to ArchiveContainerKind.RAR
+                    type in setOf("application/x-bzip2", "application/x-xz", "application/zstd", "application/x-compress", "application/x-lz4", "application/x-lzma") -> {
+                        val (found, isTarFile) = ExtendedArchives.listCompressed(stream, metadata.displayName)
+                        found to if (isTarFile) ArchiveContainerKind.TAR_OR_TGZ else ArchiveContainerKind.STANDALONE_GZIP
+                    }
                     isGz -> {
                         val auto = SafeZipReader.listGzipAuto(stream.buffered(), metadata.displayName)
                         auto to if (auto.formatLabel == "GZIP File") ArchiveContainerKind.STANDALONE_GZIP else ArchiveContainerKind.TAR_OR_TGZ
@@ -72,7 +95,8 @@ class ArchiveDocumentEngine(
                         }
                     ) to ArchiveContainerKind.ZIP
                 }
-            } ?: return@withContext LoadResult.Failure(DocumentError.FileNotFound(), metadata)
+            }
+            val (listing, kind) = opened ?: return@withContext LoadResult.Failure(DocumentError.FileNotFound(), metadata)
 
             LoadResult.Success(
                 ArchiveDocumentSession(
@@ -98,12 +122,12 @@ class ArchiveDocumentEngine(
                 if (isEncrypted) {
                     DocumentError.PasswordRequired(
                         userTitle = "Password-protected archive",
-                        userMessage = "Encrypted ZIP entries aren't supported offline yet. Open this archive with a dedicated archive app.",
+                        userMessage = "Encrypted archives aren't supported offline yet. Open this archive with a dedicated archive app.",
                         diagnostic = ze.message
                     )
                 } else {
                     DocumentError.CorruptedDocument(
-                        userMessage = "This archive appears corrupted, truncated, or isn't a valid ZIP file.",
+                        userMessage = "This archive appears corrupted, truncated, or isn't a valid archive.",
                         diagnostic = ze.message
                     )
                 },
@@ -143,7 +167,8 @@ class ArchiveDocumentSession(
     val containerKind: ArchiveContainerKind
 ) : DocumentSession {
 
-    val isZipFamily: Boolean get() = containerKind == ArchiveContainerKind.ZIP
+    /** True when pictures inside can be read, which comic mode needs. */
+    val isZipFamily: Boolean get() = containerKind in setOf(ArchiveContainerKind.ZIP, ArchiveContainerKind.SEVEN_ZIP, ArchiveContainerKind.TAR_OR_TGZ)
     override val engineId: EngineId = EngineId.ARCHIVE_ENGINE
     override val pageCount: Int = 1
     override val supportsSearch: Boolean = true
@@ -153,32 +178,37 @@ class ArchiveDocumentSession(
         if (entry.isDirectory) {
             return@withContext ArchivePreviewContent.UnsupportedPreview(entry.name, "This entry is a folder.")
         }
-        if (containerKind == ArchiveContainerKind.TAR_OR_TGZ) {
-            return@withContext ArchivePreviewContent.UnsupportedPreview(
-                entry.name,
-                "Listing is supported for TAR/TAR.GZ archives. Inline file preview is available for ZIP, CBZ, and standalone GZIP files."
-            )
-        }
         val mime = SafeZipReader.guessMimeFromPath(entry.name)
         val isImage = mime.startsWith("image/") && mime != "image/svg+xml"
         val isText = mime.startsWith("text/") || mime in setOf("application/json", "application/xml", "application/xhtml+xml", "image/svg+xml")
-        if (containerKind == ArchiveContainerKind.ZIP && !isImage && !isText) {
+        if (containerKind != ArchiveContainerKind.STANDALONE_GZIP && !isImage && !isText) {
             return@withContext ArchivePreviewContent.UnsupportedPreview(
                 entry.name,
                 "Inline preview isn't available for this entry type ($mime)."
             )
         }
         try {
-            val maxBytes = if (isImage && containerKind == ArchiveContainerKind.ZIP) 6L * 1024L * 1024L else 512L * 1024L
-            val bytes = contentResolver.openInputStream(uri)?.use { stream ->
+            val maxBytes = if (isImage) 6L * 1024L * 1024L else 512L * 1024L
+            val loaded = if (containerKind == ArchiveContainerKind.SEVEN_ZIP) {
+                contentResolver.withChannel(uri) { ExtendedArchives.read7z(it, entry.name, maxBytes) }
+            } else if (containerKind == ArchiveContainerKind.PACKAGE) {
+                contentResolver.withChannel(uri) { PackageArchives.read(it, entry.name, maxBytes) }
+            } else contentResolver.openInputStream(uri)?.use { stream ->
                 when (containerKind) {
                     ArchiveContainerKind.STANDALONE_GZIP ->
-                        SafeZipReader.readGzipPreviewBytes(stream.buffered(), maxBytes = maxBytes)
+                        SafeZipReader.readBounded(ExtendedArchives.decompress(stream), maxBytes)
                     ArchiveContainerKind.ZIP ->
                         SafeZipReader.readZipEntryBytes(stream.buffered(), entry.name, maxBytes = maxBytes)
-                    ArchiveContainerKind.TAR_OR_TGZ -> null
+                    ArchiveContainerKind.TAR_OR_TGZ -> ExtendedArchives.readTarEntry(stream, entry.name, maxBytes)
+                    ArchiveContainerKind.RAR -> ExtendedArchives.readRarEntry(stream, entry.name, maxBytes)
+                    ArchiveContainerKind.SEVEN_ZIP, ArchiveContainerKind.PACKAGE -> null
                 }
-            } ?: return@withContext ArchivePreviewContent.UnsupportedPreview(entry.name, "Entry could not be read.")
+            }
+            val bytes = loaded ?: return@withContext ArchivePreviewContent.UnsupportedPreview(
+                entry.name,
+                if (containerKind == ArchiveContainerKind.RAR) "RAR-compressed files can be listed but not previewed. Use a RAR app to extract this one."
+                else "Entry could not be read."
+            )
 
             if (containerKind == ArchiveContainerKind.STANDALONE_GZIP) {
                 val sample = bytes.take(512)

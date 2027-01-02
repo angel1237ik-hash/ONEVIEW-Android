@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
@@ -119,10 +118,10 @@ fun OneViewCategoryCard(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, extra.divider),
-        modifier = modifier.heightIn(min = 80.dp)
+        modifier = modifier.heightIn(min = 76.dp)
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp),
+            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -184,7 +183,7 @@ fun OneViewFileRow(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Description,
+                    imageVector = category.icon(),
                     contentDescription = null,
                     tint = tint,
                     modifier = Modifier.size(20.dp)
@@ -297,7 +296,7 @@ fun OneViewFileGridCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Description,
+                        imageVector = category.icon(),
                         contentDescription = null,
                         tint = tint,
                         modifier = Modifier.size(20.dp)

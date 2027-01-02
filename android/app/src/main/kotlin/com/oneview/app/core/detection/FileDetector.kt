@@ -50,9 +50,10 @@ class FileDetector(private val contentResolver: ContentResolver) {
 
         val displayName = FilenameHelper.sanitizeDisplayName(rawDisplayName, uri.lastPathSegment)
         val extension = FilenameHelper.extractExtension(displayName)
-        val header = readHeaderBytes(uri, maxBytes = 256)
+        val header = readHeaderBytes(uri, maxBytes = 512)
         val sniffed = SignatureSniffer.sniff(header)
         val resolvedFormat = SignatureSniffer.resolveFormat(extension, declaredMime, sniffed)
+            ?: FormatRegistry.findById("plain_text").takeIf { SignatureSniffer.looksLikeText(header) }
 
         // If ContentProvider didn't report a size and header stream returned 0 bytes, check access
         if (sizeBytes == null && header.isEmpty()) {
@@ -82,6 +83,12 @@ class FileDetector(private val contentResolver: ContentResolver) {
             engineId = resolvedFormat?.engineId ?: EngineId.UNSUPPORTED,
             capabilityLevel = resolvedFormat?.capabilityLevel ?: CapabilityLevel.LEVEL_0
         )
+    }
+
+    /** Why a book, recording or unknown file cannot be opened, or null when it is not locked. */
+    fun protection(uri: Uri, metadata: DocumentMetadata): String? {
+        val mayBeLocked = metadata.engineId in setOf(EngineId.MEDIA_ENGINE, EngineId.UNSUPPORTED, EngineId.EBOOK_ENGINE, EngineId.ARCHIVE_ENGINE) || metadata.extension.lowercase() in setOf("acsm", "kfx", "azw8", "azw3")
+        return if (mayBeLocked) ProtectedFiles.reason(readHeaderBytes(uri, maxBytes = 512 * 1024), metadata.extension.lowercase()) else null
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.oneview.app.navigation
 
+import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -38,12 +39,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oneview.app.MainActivity
 import com.oneview.app.OneViewApplication
 import com.oneview.app.core.database.UserPreferences
 import com.oneview.app.core.designsystem.LocalOneViewColors
@@ -86,7 +89,8 @@ fun OneViewNavHost(
 
     var currentTabName by rememberSaveable { mutableStateOf(PrimaryDestination.HOME.name) }
     var selectedCategoryName by rememberSaveable { mutableStateOf<String?>(null) }
-    var activeViewerUriString by rememberSaveable { mutableStateOf<String?>(null) }
+    // Starting with the external file avoids showing Home for a moment before the document.
+    var activeViewerUriString by rememberSaveable { mutableStateOf(externalUri?.toString()) }
 
     val currentTab = runCatching { PrimaryDestination.valueOf(currentTabName) }
         .getOrDefault(PrimaryDestination.HOME)
@@ -121,48 +125,18 @@ fun OneViewNavHost(
 
     val openPicker: () -> Unit = {
         openDocumentLauncher.launch(
-            arrayOf(
-                "application/pdf",
-                "text/plain",
-                "text/markdown",
-                "text/x-markdown",
-                "text/csv",
-                "text/tab-separated-values",
-                "text/html",
-                "application/xhtml+xml",
-                "application/json",
-                "application/xml",
-                "text/xml",
-                "application/rtf",
-                "text/rtf",
-                "image/*",
-                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                "application/vnd.ms-word.document.macroenabled.12",
-                "application/vnd.openxmlformats-officedocument.wordprocessingml.template",
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                "application/vnd.ms-excel.sheet.macroenabled.12",
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.template",
-                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-                "application/vnd.ms-powerpoint.presentation.macroenabled.12",
-                "application/vnd.openxmlformats-officedocument.presentationml.slideshow",
-                "application/vnd.oasis.opendocument.text",
-                "application/vnd.oasis.opendocument.spreadsheet",
-                "application/vnd.oasis.opendocument.presentation",
-                "application/epub+zip",
-                "application/zip",
-                "application/x-cbz",
-                "application/vnd.comicbook+zip",
-                "application/java-archive",
-                "application/x-tar",
-                "application/gzip",
-                "application/x-gzip"
-            )
+            arrayOf("*/*")
         )
     }
 
     val removeRecentDocument: (String) -> Unit = { uriStr ->
         scope.launch { app.database.recentDocumentDao().deleteByUri(uriStr) }
     }
+
+    // Keeps grid/list, sorting and scroll position while a document is open or another tab is shown.
+    val screenStates = rememberSaveableStateHolder()
+    // Kept here so that choosing a category on Home can clear an old search.
+    var filesQuery by rememberSaveable { mutableStateOf("") }
 
     if (activeViewerUri != null) {
         BackHandler { activeViewerUriString = null }
@@ -182,19 +156,23 @@ fun OneViewNavHost(
                     setDataAndType(uri, mime.ifBlank { "*/*" })
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                runCatching { context.startActivity(Intent.createChooser(viewIntent, "Open with")) }
+                val chooser = Intent.createChooser(viewIntent, "Open with")
+                    // ONEVIEW accepts every file type, so it would otherwise offer itself as the other app.
+                    .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(context, MainActivity::class.java)))
+                runCatching { context.startActivity(chooser) }
             }
         )
         return
     }
 
     val renderScreen: @Composable (Boolean) -> Unit = { isCompact ->
-        when (currentTab) {
+        screenStates.SaveableStateProvider(currentTab.name) { when (currentTab) {
             PrimaryDestination.HOME -> HomeScreen(
                 recentDocs = recentDocs,
                 isCompact = isCompact,
                 onOpenPicker = openPicker,
                 onSelectCategory = { cat ->
+                    filesQuery = ""
                     selectedCategoryName = cat?.name
                     currentTabName = PrimaryDestination.FILES.name
                 },
@@ -204,6 +182,7 @@ fun OneViewNavHost(
                 },
                 onRemoveDocument = removeRecentDocument,
                 onViewAll = {
+                    filesQuery = ""
                     selectedCategoryName = null
                     currentTabName = PrimaryDestination.FILES.name
                 }
@@ -211,6 +190,8 @@ fun OneViewNavHost(
 
             PrimaryDestination.FILES -> FilesScreen(
                 docs = recentDocs,
+                query = filesQuery,
+                onQueryChange = { filesQuery = it },
                 selectedCategory = selectedCategory,
                 onCategorySelected = { selectedCategoryName = it?.name },
                 onOpenPicker = openPicker,
@@ -243,7 +224,7 @@ fun OneViewNavHost(
                     scope.launch(Dispatchers.IO) { UriDocumentAccess.clearTempFiles(context.cacheDir) }
                 }
             )
-        }
+        } }
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {

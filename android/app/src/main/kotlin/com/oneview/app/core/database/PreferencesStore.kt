@@ -3,12 +3,15 @@ package com.oneview.app.core.database
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.oneview.app.core.model.AccentChoice
 import com.oneview.app.core.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import java.io.IOException
 
 private val Context.dataStore by preferencesDataStore(name = "oneview_preferences")
 
@@ -26,7 +29,9 @@ class PreferencesStore(private val context: Context) {
         val REMEMBER_POSITION = booleanPreferencesKey("remember_reading_position")
     }
 
-    val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
+    val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.catch { error ->
+        if (error is IOException) emit(emptyPreferences()) else throw error
+    }.map { prefs ->
         val theme = prefs[Keys.THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
             ?: ThemeMode.DARK
         val accent = prefs[Keys.ACCENT_CHOICE]?.let { runCatching { AccentChoice.valueOf(it) }.getOrNull() }

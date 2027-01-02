@@ -142,7 +142,8 @@ public class TestDocumentProvider extends ContentProvider {
 
             default: {
                 String assetName = name.toLowerCase(Locale.ROOT).endsWith(".gz") ? (name + ".bin") : name;
-                try (InputStream in = ctx.getAssets().open("fixtures/" + assetName);
+                // Fonts of the device itself, so that no font has to be added to the project.
+                try (InputStream in = name.startsWith("system_") ? new java.io.FileInputStream("/system/fonts/" + name.substring(7)) : ctx.getAssets().open("fixtures/" + assetName);
                      FileOutputStream out = new FileOutputStream(file)) {
                     byte[] buf = new byte[8192];
                     int n;

@@ -22,7 +22,7 @@ import java.io.FileNotFoundException
  * - PPTX, PPTM, PPSX (paged slides, tables, embedded images, speaker notes)
  * - ODT, ODS, ODP (OpenDocument text, spreadsheet, presentation)
  *
- * Legacy binary OLE2 formats (DOC, XLS, PPT, XLSB) remain honestly routed to OfficeEngineBoundary.
+ * Legacy binary formats (DOC, XLS, PPT, XLSB) are handled by ConvertedDocumentEngine.
  */
 class OfficeDocumentEngine(
     private val contentResolver: ContentResolver
@@ -63,12 +63,12 @@ class OfficeDocumentEngine(
             val parsed = contentResolver.openInputStream(uri)?.use { stream ->
                 val buffered = stream.buffered()
                 when (metadata.extension.lowercase()) {
-                    "docx", "docm", "dotx" -> OfficeParsers.parseDocx(buffered)
-                    "xlsx", "xlsm", "xltx" -> OfficeParsers.parseXlsx(buffered)
-                    "pptx", "pptm", "ppsx" -> OfficeParsers.parsePptx(buffered)
-                    "odt" -> OfficeParsers.parseOdt(buffered)
-                    "ods" -> OfficeParsers.parseOds(buffered)
-                    "odp" -> OfficeParsers.parseOdp(buffered)
+                    "docx", "docm", "dotx", "dotm" -> OfficeParsers.parseDocx(buffered)
+                    "xlsx", "xlsm", "xltx", "xltm", "xlam" -> OfficeParsers.parseXlsx(buffered)
+                    "pptx", "pptm", "ppsx", "ppsm", "potx", "potm", "ppam" -> OfficeParsers.parsePptx(buffered)
+                    "odt", "ott", "sxw", "stw" -> OfficeParsers.parseOdt(buffered)
+                    "ods", "ots", "sxc", "stc" -> OfficeParsers.parseOds(buffered)
+                    "odp", "otp", "sxi", "sti" -> OfficeParsers.parseOdp(buffered)
                     else -> when (metadata.detectedMimeType) {
                         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                         "application/vnd.ms-word.document.macroenabled.12",
@@ -162,10 +162,15 @@ class OfficeDocumentSession(
               justify-content: center;
               min-height: 100vh;
               padding: 16px;
+              box-sizing: border-box;
             }
+            /* The page wrapper is a flex item and would otherwise shrink to the slide's text. */
+            body > * { width: 100%; }
             .ov-slide {
+              box-sizing: border-box;
               width: 100%;
               max-width: 960px;
+              margin: 0 auto;
               background: $cardBg;
               border: 1px solid $cardBorder;
               border-radius: 14px;

@@ -68,7 +68,9 @@ object EpubParser {
                     lower.endsWith(".svg")
             },
             maxEntryBytes = 8L * 1024L * 1024L,
-            maxTotalBytes = 48L * 1024L * 1024L
+            maxTotalBytes = 48L * 1024L * 1024L,
+            optional = SafeZipReader::isImagePath,
+            maxOptionalEntryBytes = MAX_INLINE_IMAGE_BYTES.toLong()
         )
 
         // Check DRM (skip standard font obfuscation)
@@ -259,7 +261,8 @@ object EpubParser {
             .find(rawXhtml)
         var body = bodyMatch?.groupValues?.get(1) ?: rawXhtml
         // Inline local images safely as base64 data URIs
-        body = Regex("""(<img\b[^>]*\bsrc\s*=\s*["'])([^"']+)(["'])""", RegexOption.IGNORE_CASE).replace(body) { m ->
+        // (<img src> plus the SVG <image xlink:href> wrapper most EPUB covers use)
+        body = Regex("""(<(?:img\b[^>]*\bsrc|image\b[^>]*\bhref)\s*=\s*["'])([^"']+)(["'])""", RegexOption.IGNORE_CASE).replace(body) { m ->
             val src = m.groupValues[2]
             if (src.startsWith("data:")) return@replace m.value
             val resolved = runCatching { SafeZipReader.resolveRelativePath(chapterPath, src) }.getOrNull()

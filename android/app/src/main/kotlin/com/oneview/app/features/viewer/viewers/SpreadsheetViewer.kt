@@ -164,7 +164,7 @@ fun SpreadsheetViewer(
                     .fillMaxWidth()
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Surface(
                     shape = RoundedCornerShape(6.dp),
@@ -180,7 +180,7 @@ fun SpreadsheetViewer(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f).padding(start = 6.dp)) {
                     if (!selMeta?.formula.isNullOrBlank()) {
                         val normalizedFormula = selMeta!!.formula!!.removePrefix("=")
                         Text(
@@ -205,29 +205,29 @@ fun SpreadsheetViewer(
                         val copyText = selMeta?.formula?.let { "=${it.removePrefix("=")}" } ?: selValue
                         clipboard.setText(AnnotatedString(copyText))
                     },
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(40.dp)
                 ) {
-                    Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy cell value", modifier = Modifier.size(16.dp))
+                    Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy cell value", modifier = Modifier.size(20.dp))
                 }
                 IconButton(
                     onClick = { jumpDialogOpen = true },
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(40.dp)
                 ) {
-                    Icon(Icons.Outlined.MyLocation, contentDescription = "Jump to cell", modifier = Modifier.size(16.dp))
+                    Icon(Icons.Outlined.MyLocation, contentDescription = "Jump to cell", modifier = Modifier.size(20.dp))
                 }
                 IconButton(
                     enabled = colScale > 0.7f,
                     onClick = { colScale = (colScale - 0.15f).coerceAtLeast(0.7f) },
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(40.dp)
                 ) {
-                    Icon(Icons.Outlined.ZoomOut, contentDescription = "Shrink cells", modifier = Modifier.size(16.dp))
+                    Icon(Icons.Outlined.ZoomOut, contentDescription = "Shrink cells", modifier = Modifier.size(20.dp))
                 }
                 IconButton(
                     enabled = colScale < 1.75f,
                     onClick = { colScale = (colScale + 0.15f).coerceAtMost(1.75f) },
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(40.dp)
                 ) {
-                    Icon(Icons.Outlined.ZoomIn, contentDescription = "Enlarge cells", modifier = Modifier.size(16.dp))
+                    Icon(Icons.Outlined.ZoomIn, contentDescription = "Enlarge cells", modifier = Modifier.size(20.dp))
                 }
             }
         }

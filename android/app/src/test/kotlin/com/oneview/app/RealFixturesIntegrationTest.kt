@@ -213,15 +213,15 @@ class RealFixturesIntegrationTest {
         for ((file, ext) in listOf("legacy_word.doc" to "doc", "legacy_excel.xls" to "xls", "legacy_ppt.ppt" to "ppt")) {
             val sniffed = SignatureSniffer.sniff(readFixtureBytes(file))
             val fmt = SignatureSniffer.resolveFormat(ext, null, sniffed)
-            assertEquals("Expected Level 0 for $file", CapabilityLevel.LEVEL_0, fmt?.capabilityLevel)
-            assertEquals(EngineId.OFFICE_BOUNDARY, fmt?.engineId)
+            assertEquals("Expected Level 1 for $file", CapabilityLevel.LEVEL_1, fmt?.capabilityLevel)
+            assertEquals(EngineId.CONVERTED_ENGINE, fmt?.engineId)
         }
 
         for ((file, ext) in listOf("archive.rar" to "rar", "archive.7z" to "7z")) {
             val sniffed = SignatureSniffer.sniff(readFixtureBytes(file))
             val fmt = SignatureSniffer.resolveFormat(ext, null, sniffed)
-            assertEquals("Expected Level 0 for $file", CapabilityLevel.LEVEL_0, fmt?.capabilityLevel)
-            assertEquals(EngineId.ARCHIVE_BOUNDARY, fmt?.engineId)
+            assertEquals("Expected Level 2 for $file", CapabilityLevel.LEVEL_2, fmt?.capabilityLevel)
+            assertEquals(EngineId.ARCHIVE_ENGINE, fmt?.engineId)
         }
 
         // Empty byte stream rejected by listZip

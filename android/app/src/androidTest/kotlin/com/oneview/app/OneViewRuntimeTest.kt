@@ -3,6 +3,7 @@ package com.oneview.app
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
@@ -22,6 +23,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -47,6 +50,10 @@ import java.io.FileOutputStream
 @RunWith(AndroidJUnit4::class)
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class OneViewRuntimeTest {
+
+    /** Reports every failed check of a test instead of stopping at the first one. */
+    @get:Rule
+    val errors = org.junit.rules.ErrorCollector()
 
     @get:Rule
     val composeRule = createEmptyComposeRule()
@@ -478,6 +485,156 @@ class OneViewRuntimeTest {
             listOf("Home", "Files", "Saved", "Settings").forEach { tab ->
                 assertTrue("Nav tab $tab not clickable", composeRule.onAllNodes(hasText(tab) and hasClickAction()).fetchSemanticsNodes().isNotEmpty())
             }
+        }
+    }
+
+    /** Counts pixels in the middle of the screen only, so toolbars cannot satisfy a check. */
+    private fun countPixels(bmp: Bitmap, matches: (Int) -> Boolean): Int {
+        var count = 0
+        for (y in bmp.height / 5 until bmp.height * 3 / 4 step 2) {
+            for (x in 0 until bmp.width step 2) if (matches(bmp.getPixel(x, y))) count++
+        }
+        return count
+    }
+
+    private fun isBlue(c: Int) = Color.red(c) in 40..80 && Color.green(c) in 110..150 && Color.blue(c) > 225
+    private fun isLight(c: Int) = Color.red(c) > 200 && Color.green(c) > 200 && Color.blue(c) > 200
+
+    /** Polls the real screen, because WebView and image content is not in the Compose semantics tree. */
+    private fun assertEventuallyOnScreen(label: String, shotName: String, check: (Bitmap) -> Boolean) {
+        val deadline = SystemClock.uptimeMillis() + 15_000L
+        var ok = false
+        while (!ok && SystemClock.uptimeMillis() < deadline) {
+            SystemClock.sleep(400)
+            // Compose only advances when the test syncs, and Home also has blue and light pixels.
+            composeRule.waitForIdle()
+            if (composeRule.onAllNodesWithText("Open a file").fetchSemanticsNodes().isNotEmpty()) continue
+            if (composeRule.onAllNodesWithText("Opening document", substring = true).fetchSemanticsNodes().isNotEmpty()) continue
+            val bmp = instrumentation.uiAutomation.takeScreenshot() ?: continue
+            ok = check(bmp)
+            bmp.recycle()
+        }
+        captureScreenshot(shotName)?.recycle()
+        if (!ok) errors.addError(AssertionError("$label is not visible on screen"))
+    }
+
+    @Test
+    fun t07_documentContentIsActuallyVisible() {
+        launchWithActionView("generated_image.png", "image/png").use {
+            assertEventuallyOnScreen("PNG picture", "40_visible_png") { countPixels(it, ::isBlue) > 300 }
+        }
+        launchWithActionView("corrupt.png", "image/png").use {
+            assertTrue("Corrupt image must not be reported as missing", waitForTextContains("Couldn't open this document"))
+        }
+        launchWithActionView("sample.svg", "image/svg+xml").use {
+            assertEventuallyOnScreen("SVG drawing", "41_visible_svg") { countPixels(it, ::isBlue) > 300 }
+        }
+        launchWithActionView("sample.html", "text/html").use {
+            assertEventuallyOnScreen("HTML page canvas", "42_visible_html") { isLight(it.getPixel(it.width / 2, it.height / 2)) }
+        }
+        launchWithActionView("sample.pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation").use {
+            assertEventuallyOnScreen("Slide text", "43_visible_pptx") { countPixels(it, ::isLight) > 20 }
+        }
+        launchWithActionView("sample.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document").use {
+            assertEventuallyOnScreen("Word text", "44_visible_docx") { countPixels(it, ::isLight) > 20 }
+        }
+        launchWithActionView("sample_large.csv", "text/csv").use {
+            assertTrue("CSV table did not open", waitForContentDescription("View raw source"))
+            captureScreenshot("45_visible_csv")?.recycle()
+        }
+        launchWithActionView("valid.json", "application/json").use {
+            assertTrue("JSON tree did not open", waitForTextContains("ONEVIEW"))
+            captureScreenshot("46_visible_json")?.recycle()
+        }
+    }
+
+    @Test
+    fun t08_viewerControlsAreNotCovered() {
+        launchWithActionView("sample.rtf", "application/rtf").use { scenario ->
+            assertTrue("Reader theme selector missing", waitForTextContains("Sepia"))
+            val sepia = composeRule.onNodeWithText("Sepia").fetchSemanticsNode().boundsInWindow
+            SystemClock.sleep(3000) // let the WebView draw its page
+            val bmp = instrumentation.uiAutomation.takeScreenshot()
+            val colors = HashSet<Int>()
+            for (y in sepia.top.toInt() until sepia.bottom.toInt()) {
+                for (x in sepia.left.toInt() until sepia.right.toInt()) colors.add(bmp.getPixel(x, y))
+            }
+            bmp.recycle()
+            captureScreenshot("47_visible_theme_selector")?.recycle()
+            assertTrue("Reader theme selector is painted over", colors.size >= 4)
+
+            var navigationBarTop = 0
+            scenario.onActivity { activity ->
+                val decor = activity.window.decorView
+                val inset = ViewCompat.getRootWindowInsets(decor)!!
+                    .getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+                navigationBarTop = decor.height - inset
+            }
+            val control = composeRule.onNodeWithContentDescription("Larger text")
+                .fetchSemanticsNode().boundsInWindow
+            assertTrue("Toolbar (${control.bottom}) is under the navigation bar ($navigationBarTop)", control.bottom <= navigationBarTop)
+        }
+    }
+
+    @Test
+    fun t09_musicAndVideoPlay() {
+        val files = listOf(
+            "tone.mp3" to "audio/mpeg", "tone.m4a" to "audio/mp4", "tone.wav" to "audio/wav", "tone.flac" to "audio/flac",
+            "tone.ogg" to "audio/ogg", "clip.mp4" to "video/mp4", "clip.mkv" to "video/x-matroska", "clip.webm" to "video/webm"
+        )
+        for ((name, mime) in files) {
+            errors.checkSucceeds { launchWithActionView(name, mime).use {
+                assertTrue("$name: does not start by itself", waitForContentDescription("Pause"))
+                assertTrue("$name: playback does not advance", waitForTextContains("0:01", 15_000L))
+                if (name == "tone.mp3") {
+                    assertTrue("MP3 title tag missing", waitForTextContains("Test Tone", 2_000L))
+                    composeRule.onNodeWithContentDescription("Pause").performClick()
+                    assertTrue("Pause did not stop playback", waitForContentDescription("Play", 3_000L))
+                    captureScreenshot("50_music_mp3")?.recycle()
+                    composeRule.onNodeWithContentDescription("Back 10 seconds").performClick()
+                    assertTrue("Seeking back failed", waitForTextContains("0:00", 3_000L))
+                }
+                if (name == "clip.mp4") {
+                    assertEventuallyOnScreen("Video picture", "51_video_mp4") { countPixels(it, ::isBlue) > 5_000 }
+                }
+            } }
+        }
+        launchWithActionView("corrupt.zip", "video/mp4", displayName = "broken.mp4").use {
+            assertTrue("Broken video has no clear message", waitForTextContains("Open with another app"))
+        }
+    }
+
+    @Test
+    fun t10_oldOfficeEmailBooksAndUnknownFilesOpen() {
+        val web = listOf(
+            Triple("real_word.doc", "application/msword", "52_old_word"),
+            Triple("sample.eml", "message/rfc822", "53_email"),
+            Triple("sample.fb2", "application/octet-stream", "54_fictionbook")
+        )
+        for ((name, mime, shot) in web) launchWithActionView(name, mime).use {
+            assertEventuallyOnScreen(name, shot) { bmp -> countPixels(bmp, ::isLight) > 100 }
+        }
+        launchWithActionView("t_lzw.tiff", "image/tiff").use {
+            assertEventuallyOnScreen("TIFF picture", "55_tiff") { bmp -> countPixels(bmp) { Color.green(it) > 230 && Color.red(it) < 60 } > 100 }
+        }
+        launchWithActionView("real_slides.ppt", "application/vnd.ms-powerpoint").use {
+            assertEventuallyOnScreen("PPT slide", "56_old_powerpoint") { bmp -> countPixels(bmp, ::isLight) > 100 }
+        }
+        for ((name, expected) in listOf(
+            "real_excel.xls" to "1,234.50", "real_excel.xlsb" to "1,234.50",
+            "real.7z" to "readme.txt", "real.tar.xz" to "readme.txt", "real.tar.bz2" to "readme.txt", "mystery.xyz" to "Secret label inside"
+        )) errors.checkSucceeds { launchWithActionView(name, "application/octet-stream").use {
+            assertTrue("$name did not show $expected", waitForTextContains(expected))
+            captureScreenshot("57_" + name.replace('.', '_'))?.recycle()
+            if (name == "real.7z" || name == "real.tar.xz") {
+                composeRule.onAllNodesWithText("readme.txt", substring = true).onFirst().performClick()
+                assertTrue("$name preview failed", waitForTextContains("hello from inside"))
+            }
+        } }
+        for (mime in listOf("audio/mpeg", "video/mp4", "application/x-anything")) {
+            val intent = Intent(Intent.ACTION_VIEW).setDataAndType(TestDocumentProvider.uriFor("tone.mp3", "mime=$mime"), mime)
+            val found = targetContext.packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            assertTrue("ONEVIEW is not offered for $mime", found.any { it.activityInfo.packageName == targetContext.packageName })
         }
     }
 }

@@ -54,6 +54,10 @@ class DocumentRouter(
                     metadata = inspected
                 )
 
+            detector.protection(uri, inspected)?.let { reason ->
+                return@withContext LoadResult.Failure(DocumentError.UnsupportedFormat(userTitle = "Copy-protected file", userMessage = reason, diagnostic = "protected"), inspected)
+            }
+
             when (val result = engine.open(uri, inspected, password)) {
                 is LoadResult.Success -> LoadResult.Success(RoutedDocument(inspected, result.data))
                 is LoadResult.Failure -> result.copy(metadata = result.metadata ?: inspected)

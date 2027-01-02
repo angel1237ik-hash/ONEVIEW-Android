@@ -13,9 +13,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Sort
@@ -28,6 +31,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,13 +59,18 @@ private val FILE_FILTERS: List<Pair<String, DocumentCategory?>> = listOf(
     "Images" to DocumentCategory.IMAGE,
     "Text" to DocumentCategory.TEXT,
     "Web" to DocumentCategory.WEB,
+    "Music" to DocumentCategory.AUDIO,
+    "Videos" to DocumentCategory.VIDEO,
     "Archives" to DocumentCategory.ARCHIVE,
+    "Email" to DocumentCategory.EMAIL,
     "More" to DocumentCategory.OTHER
 )
 
 @Composable
 fun FilesScreen(
     docs: List<RecentDocumentEntity>,
+    query: String,
+    onQueryChange: (String) -> Unit,
     selectedCategory: DocumentCategory?,
     onCategorySelected: (DocumentCategory?) -> Unit,
     onOpenPicker: () -> Unit,
@@ -69,7 +78,6 @@ fun FilesScreen(
     onToggleFavorite: (String, Boolean) -> Unit,
     onRemoveDocument: (String) -> Unit
 ) {
-    var query by rememberSaveable { mutableStateOf("") }
     var sortFieldName by rememberSaveable { mutableStateOf(SortField.DATE.name) }
     var isGrid by rememberSaveable { mutableStateOf(false) }
     var sortMenuOpen by remember { mutableStateOf(false) }
@@ -89,6 +97,10 @@ fun FilesScreen(
             SortField.DATE -> matches.sortedByDescending { it.lastOpenedMillis }
         }
     }
+
+    // A new order, filter or search starts at the top; coming back from a file keeps the place.
+    val listState = rememberSaveable(selectedCategory, query, sortField, saver = LazyListState.Saver) { LazyListState() }
+    val gridState = rememberSaveable(selectedCategory, query, sortField, saver = LazyGridState.Saver) { LazyGridState() }
 
     Column(
         modifier = Modifier
@@ -132,12 +144,18 @@ fun FilesScreen(
         Spacer(Modifier.height(12.dp))
 
         Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-            OneViewSearchBar(query = query, onQueryChange = { query = it }, placeholder = "Search opened files...")
+            OneViewSearchBar(query = query, onQueryChange = onQueryChange, placeholder = "Search opened files...")
         }
 
         Spacer(Modifier.height(12.dp))
 
+        // Coming from a Home category, the selected chip may be outside the visible part of the row.
+        val chipState = rememberLazyListState()
+        LaunchedEffect(selectedCategory) {
+            chipState.animateScrollToItem(FILE_FILTERS.indexOfFirst { it.second == selectedCategory }.coerceAtLeast(0))
+        }
         LazyRow(
+            state = chipState,
             contentPadding = PaddingValues(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -156,8 +174,14 @@ fun FilesScreen(
             filtered.isEmpty() -> {
                 Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                     OneViewEmptyState(
-                        title = "No files found",
-                        description = "Select a document using the Android file picker.",
+                        title = when {
+                            query.isNotBlank() -> "No files found"
+                            selectedCategory == null -> "No files opened yet"
+                            selectedCategory == DocumentCategory.OTHER -> "No other files opened yet"
+                            else -> "Nothing opened in ${FILE_FILTERS.first { it.second == selectedCategory }.first} yet"
+                        },
+                        description = if (query.isNotBlank()) "No opened file has this name."
+                        else "Files you open appear here. Tap the button to choose one from your device.",
                         actionLabel = "Open a file",
                         onAction = onOpenPicker
                     )
@@ -166,6 +190,7 @@ fun FilesScreen(
 
             isGrid -> {
                 LazyVerticalGrid(
+                    state = gridState,
                     columns = GridCells.Adaptive(minSize = 156.dp),
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -193,6 +218,7 @@ fun FilesScreen(
 
             else -> {
                 LazyColumn(
+                    state = listState,
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f)

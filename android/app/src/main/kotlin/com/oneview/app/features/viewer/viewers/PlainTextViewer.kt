@@ -168,11 +168,9 @@ private fun rememberHighlightedLine(line: String, query: String) = buildAnnotate
         append(line)
         return@buildAnnotatedString
     }
-    val lowerLine = line.lowercase()
-    val lowerQuery = query.lowercase()
     var start = 0
     while (start < line.length) {
-        val hit = lowerLine.indexOf(lowerQuery, start)
+        val hit = line.indexOf(query, start, ignoreCase = true)
         if (hit < 0) {
             append(line.substring(start))
             break

@@ -1,0 +1,17 @@
+From: Asha <asha@example.com>
+To: b@example.com
+Subject: =?UTF-8?Q?Caf=C3=A9_order?=
+Date: Fri, 1 Jan 2027 10:00:00 +0530
+Content-Type: multipart/mixed; boundary="XX"
+
+--XX
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: base64
+
+PGh0bWw+PGJvZHk+PGgzPk5hbWFzdGUg4oK5PC9oMz48cD5Zb3VyIG9yZGVyIGhhcyBzaGlwcGVkLjwvcD48L2JvZHk+PC9odG1sPg==
+--XX
+Content-Type: application/pdf; name="bill.pdf"
+Content-Disposition: attachment; filename="bill.pdf"
+
+x
+--XX--

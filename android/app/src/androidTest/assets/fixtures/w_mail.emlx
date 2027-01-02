@@ -1,0 +1,9 @@
+177
+From: Ada <ada@example.org>
+To: Bob <bob@example.org>
+Subject: Hello emlx
+Date: Sat, 02 Jan 2027 08:00:00 +0000
+Content-Type: text/plain; charset=utf-8
+
+ONEVIEWTEST body
+<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>flags</key><integer>1</integer></dict></plist>

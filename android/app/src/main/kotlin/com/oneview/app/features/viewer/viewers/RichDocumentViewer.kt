@@ -20,6 +20,8 @@ import com.oneview.app.engines.structured.ReaderTheme
 import com.oneview.app.engines.web.RichWebDocumentSession
 import com.oneview.app.engines.web.RichWebKind
 
+private const val DEFAULT_TEXT_SIZE_SP = 15f
+
 /**
  * Dedicated wrapper for rich reflowable/vector formats rendered in SandboxedOfflineWebView:
  * - Markdown, RTF, HTML, SVG (via RichWebDocumentSession) with source toggle & theme selector
@@ -100,6 +102,11 @@ fun RichWebDocumentViewer(
                 html = html,
                 findQuery = if (showSearch) searchQuery else "",
                 findNextNonce = findNextNonce,
+                // Web pages assume a white canvas; on the dark app background their default text is unreadable.
+                pageBackground = if (session.kind == RichWebKind.HTML) android.graphics.Color.WHITE
+                else android.graphics.Color.TRANSPARENT,
+                // Complete web pages bring their own font sizes, so the whole page text is scaled instead.
+                textZoomPercent = if (session.usesOwnPageStyle) (textSizeSp / DEFAULT_TEXT_SIZE_SP * 100).toInt() else 100,
                 modifier = Modifier.weight(1f)
             )
         }

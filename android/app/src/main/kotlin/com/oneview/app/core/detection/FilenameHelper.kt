@@ -13,7 +13,8 @@ object FilenameHelper {
             ?: fallbackUriSegment?.substringAfterLast('/')?.trim()?.takeIf { it.isNotEmpty() }
             ?: "Document"
         val decoded = runCatching {
-            if (candidate.contains('%')) URLDecoder.decode(candidate, Charsets.UTF_8.name()) else candidate
+            // URLDecoder is for form data and would turn a literal '+' into a space.
+            if (candidate.contains('%')) URLDecoder.decode(candidate.replace("+", "%2B"), Charsets.UTF_8.name()) else candidate
         }.getOrDefault(candidate)
         val stripped = decoded
             .replace('\\', '/')

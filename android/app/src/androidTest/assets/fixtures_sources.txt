@@ -1,0 +1,8 @@
+Where the samples in "fixtures" come from. They are used by the tests only and are not part of the app.
+
+- From the public test documents of Apache Tika (Apache License 2.0): w_slides.key, w_table.numbers, w_report.pages, w_old.pages, w_archive.lz4, w_picture2.jp2, w_picture.jxl, w_flow2.vsdx, w_plan*.dwg, w_data.mdb, locked_data.accdb
+- Not kept here: w_page.djvu (one colour page) and w_book.djvu (six pages of the DjVu specification), because their licence is unknown. The DjVu test is skipped without them.
+- Not kept here: the Outlook data files (.pst) that were tried, because they contain messages of real people. They are testPST.pst and testPST_variousBodyTypes.pst in Apache Tika.
+- Made for these tests, following the published layout of each format: w_archive.arj, w_archive.rpm, w_model.amf, w_model.dae, w_map.tcx, w_data.pcapng, w_flat.fods, w_flat.fodp, w_print.oxps, w_mail.emlx, w_picture.psb, w_draw.sketch, locked_book.acsm, locked_film.m4v, w_fruit.mdb, w_orders.accdb
+- From Android's own fonts: w_font.otf (Noto Sans Chakma, SIL Open Font License), w_font.woff (Coming Soon, Apache License 2.0, repacked)
+- Saved with Blender 5.3: w_model.blend, w_model2.blend

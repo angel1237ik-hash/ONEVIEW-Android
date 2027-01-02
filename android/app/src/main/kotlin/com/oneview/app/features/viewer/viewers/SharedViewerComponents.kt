@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.view.ViewGroup
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -44,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -96,13 +98,17 @@ fun SandboxedOfflineWebView(
     html: String,
     modifier: Modifier = Modifier,
     findQuery: String = "",
-    findNextNonce: Int = 0
+    findNextNonce: Int = 0,
+    pageBackground: Int = android.graphics.Color.TRANSPARENT,
+    textZoomPercent: Int = 100
 ) {
     val context = LocalContext.current
     val lastLoadedHtml = remember { arrayOf<String?>(null) }
 
     val webView = remember(context) {
         WebView(context).apply {
+            // With the default WRAP_CONTENT a WebView treats the page height as 0, so vh-sized content vanishes.
+            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             settings.javaScriptEnabled = false
             settings.allowFileAccess = false
             settings.allowContentAccess = false
@@ -122,7 +128,7 @@ fun SandboxedOfflineWebView(
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
             settings.cacheMode = WebSettings.LOAD_NO_CACHE
-            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            setBackgroundColor(pageBackground)
 
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(
@@ -180,13 +186,16 @@ fun SandboxedOfflineWebView(
     }
 
     AndroidView(
-        modifier = modifier.fillMaxSize(),
+        // Without clipping the WebView paints its page over the controls above it.
+        modifier = modifier.fillMaxSize().clipToBounds(),
         factory = { webView },
         update = { view ->
+            if (view.settings.textZoom != textZoomPercent) view.settings.textZoom = textZoomPercent
             if (lastLoadedHtml[0] != html) {
                 lastLoadedHtml[0] = html
                 view.loadDataWithBaseURL(
-                    null,
+                    // Without an address Android shows nothing for pages above 2 MB. This one can never exist.
+                    "https://oneview.invalid/",
                     html,
                     "text/html",
                     "UTF-8",
@@ -291,7 +300,7 @@ fun ReaderThemeSelectorRow(
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                 )
             }
         }

@@ -1,5 +1,26 @@
 # ONEVIEW — Changelog
 
+## Unreleased — Opens any file type (2027-01-02)
+### Added
+- Music and video player, legacy Office (DOC/XLS/XLSB/PPT), EML/MSG email, FB2/MOBI e-books, TIFF/HEIC/AVIF/ICO/RAW images, 7-Zip/RAR/BZIP2/XZ archives, TAR previews, and a raw view for unknown files.
+- The file picker, "Open with" and "Share" accept every file type. Still no permissions and no network access.
+- Wider format catalogue: 3D models, CAD and plotter drawings, maps and GPS tracks, databases and data tables, XPS, Visio, AbiWord, notebooks, contacts, calendars, certificates, torrents, mailboxes, saved web pages, fonts, design-file previews, PSD/TGA/EXR/HDR/DICOM/FITS and other pictures, Office templates, ISO/CAB/DEB/RPM/CPIO/ARJ/XAR and Zstandard/LZMA/LZ4/`.Z` archives.
+- JPEG 2000, JPEG XL, DjVu, DWG, Access, Outlook data files and Blender scenes. Visio, Sketch, Pages, Numbers and Keynote show their content instead of boxes or a preview picture. Maps and tracks are drawn on a built-in outline map.
+- Copy-protected files get a message that names the app which can open them.
+- Settings > Open-source licences, with the notices that VLC's licence asks for (see `THIRD_PARTY_NOTICES.md`).
+- VLC's decoders (`libvlc-all`, LGPL-2.1) play audio and video that Android cannot, or that Android plays without its picture. This makes the universal APK much larger; build with `-Pabi=arm64-v8a` for a single processor type, or use the `.aab`.
+- `WorldFormatsTest.kt` and `WorldFilesTest.kt` open one real sample (`androidTest/assets/fixtures/w_*`) per added type, in code and on a device.
+- `EveryButtonTest.kt` taps the controls of every screen on a device and checks the effect of each tap.
+### Changed
+- Home shows all 12 categories in a grid (Web and Email replace "More"); file lists show an icon per file type and clearer empty messages.
+- The Files list returns to the top after sorting, filtering or searching.
+- Music and video start playing when opened. Back leaves full screen before it closes the file. Small toolbar buttons are larger, and the whole "Remember reading position" row is the switch.
+- Files keeps its view, sorting and scroll position after a document is closed.
+### Fixed
+- Pictures always failed with "File not found"; documents showed wrong number formats and lost content in several formats; viewer toolbars were covered by page content or the navigation bar (see `ContentFidelityRegressionTest.kt` and `OneViewRuntimeTest.kt`).
+- Pages larger than about 2 MB (documents with big pictures) stayed empty.
+- Closing the search box left rows hidden by the old search; the text size buttons did nothing on complete web pages; ONEVIEW offered itself under "Open with another app".
+
 ## 0.3.0 — Autonomous Android 14 Emulator Validation & P0 PDF Rendering Fix (2026-12-30, Verified CI `#52792307134` & `#52792307162`)
 ### Fixed (P0 PDF Rendering + Runtime Validation)
 - **PDF Premature-Close Root Cause (`ViewerScreen.kt`, `PDF-000`, commit `a4a6287bcc`):** Reproduced live on Android 14 (API 34) emulator (`#52785544379`: `PDF opens: 2 | PDF page renders: 0`, blank canvas). `DisposableEffect(activeSession)` captured MutableState `activeSession` rather than its value, causing `null → PdfDocumentSession` to call `.close()` immediately before Page 1 rendered. Captured `val sessionToDispose = activeSession` before `DisposableEffect(sessionToDispose)`.

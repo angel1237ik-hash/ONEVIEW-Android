@@ -149,7 +149,7 @@ fun JsonTreeViewer(
                         clipboard.setText(AnnotatedString(selectedPath))
                         copiedNotice = "Copied path"
                     },
-                    modifier = Modifier.size(34.dp)
+                    modifier = Modifier.size(42.dp)
                 ) {
                     Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy JSONPath", modifier = Modifier.size(16.dp))
                 }
@@ -158,7 +158,7 @@ fun JsonTreeViewer(
                         expandedPaths = StructuredTreeParsers.collectJsonExpandablePaths(rootElement, maxDepth = 10)
                         copiedNotice = null
                     },
-                    modifier = Modifier.size(34.dp)
+                    modifier = Modifier.size(42.dp)
                 ) {
                     Icon(Icons.Outlined.UnfoldMore, contentDescription = "Expand all", modifier = Modifier.size(18.dp))
                 }
@@ -167,7 +167,7 @@ fun JsonTreeViewer(
                         expandedPaths = setOf("$")
                         copiedNotice = null
                     },
-                    modifier = Modifier.size(34.dp)
+                    modifier = Modifier.size(42.dp)
                 ) {
                     Icon(Icons.Outlined.UnfoldLess, contentDescription = "Collapse all", modifier = Modifier.size(18.dp))
                 }
@@ -358,7 +358,7 @@ fun XmlTreeViewer(
                         clipboard.setText(AnnotatedString(selectedPath))
                         copiedNotice = "Copied XPath"
                     },
-                    modifier = Modifier.size(34.dp)
+                    modifier = Modifier.size(42.dp)
                 ) {
                     Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy XPath", modifier = Modifier.size(16.dp))
                 }
@@ -367,7 +367,7 @@ fun XmlTreeViewer(
                         expandedPaths = StructuredTreeParsers.collectXmlExpandablePaths(rootNode, maxDepth = 10)
                         copiedNotice = null
                     },
-                    modifier = Modifier.size(34.dp)
+                    modifier = Modifier.size(42.dp)
                 ) {
                     Icon(Icons.Outlined.UnfoldMore, contentDescription = "Expand all", modifier = Modifier.size(18.dp))
                 }
@@ -376,7 +376,7 @@ fun XmlTreeViewer(
                         expandedPaths = setOf(rootNode.path)
                         copiedNotice = null
                     },
-                    modifier = Modifier.size(34.dp)
+                    modifier = Modifier.size(42.dp)
                 ) {
                     Icon(Icons.Outlined.UnfoldLess, contentDescription = "Collapse all", modifier = Modifier.size(18.dp))
                 }

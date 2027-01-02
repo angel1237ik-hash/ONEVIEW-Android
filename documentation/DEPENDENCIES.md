@@ -19,6 +19,12 @@ Inspection of `com.android.tools.build:gradle:9.5.0` `.module` metadata showed t
 | `androidx.activity:activity-compose` | `1.13.1` | Edge-to-edge & SAF launchers | Apache-2.0 | `minCompileSdk=36` verified (declares `core-ktx:1.18.0`) |
 | `androidx.lifecycle:lifecycle-*-compose` | `2.10.0` | Lifecycle-aware state collection | Apache-2.0 | `minCompileSdk=35` verified (pinned from `2.11.1`, which required `37`) |
 | `androidx.navigation:navigation-compose` | `2.9.8` | Navigation support | Apache-2.0 | `minCompileSdk=35` verified (pinned from `2.10.2`, which required `37`) |
+| `org.tukaani:xz` + `commons-compress` | see catalog | 7-Zip, TAR, AR, CPIO, ARJ and compressed streams | 0BSD / Apache-2.0 | Exercised by unit tests |
+| `org.videolan.android:libvlc-all` | `3.6.5` | Audio and video Android cannot decode | LGPL-2.1-or-later | Exercised on the Android 14 emulator. The licence notice and a link to the source are shown under Settings > Open-source licences (`assets/third_party_notices.txt`); update them together with the version. |
+| `io.github.awxkee:jxl-coder` | `2.6.1` | JPEG XL pictures | Apache-2.0 / BSD-3-Clause | Native code for four processor types |
+| `com.healthmarketscience.jackcess:jackcess` | `4.0.8` | Access databases | Apache-2.0 | Brings `commons-lang3` and `commons-logging` |
+| `com.pff:java-libpst` | `0.9.3` | Outlook data files | Apache-2.0 | |
+| `com.github.luben:zstd-jni` (`@aar`) | `1.5.7-6` | Zstandard archives | BSD-2-Clause | `1.5.7-29` needs `compileSdk 37` |
 | `androidx.room:room-*` | `2.8.5` | Local DB (recents/favorites/pos) | Apache-2.0 | HTTP 200 POM + `.module` verified; KSP compiler |
 | `androidx.datastore:datastore-preferences` | `1.3.0` | Theme & reading settings | Apache-2.0 | HTTP 200 POM + `.module` verified |
 | `kotlinx-coroutines-android` / `-test` | `1.10.2` | Background I/O & unit test dispatchers | Apache-2.0 | HTTP 200 `.module` verified (Kotlin `2.1.0` stdlib floor) |

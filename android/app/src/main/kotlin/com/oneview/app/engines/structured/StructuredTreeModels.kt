@@ -71,6 +71,12 @@ object StructuredTreeParsers {
         jsonParser.parseToJsonElement(raw)
     }
 
+    private val simpleKey = Regex("[^.\\[\\]\"']+")
+
+    /** Quotes keys containing path punctuation so {"a.b":1} and {"a":{"b":1}} get different row ids. */
+    private fun childPath(parent: String, key: String): String =
+        if (simpleKey.matches(key)) "$parent.$key" else "$parent[${JsonPrimitive(key)}]"
+
     /**
      * Flattens a JsonElement tree into visible rows based on currently expanded paths
      * and optional search query. Bounded to maxRows to keep Compose LazyColumn responsive.
@@ -118,7 +124,7 @@ object StructuredTreeParsers {
                     )
                     if (expanded) {
                         for ((childKey, childVal) in el.entries) {
-                            val childPath = "$path.$childKey"
+                            val childPath = childPath(path, childKey)
                             visit(childKey, childPath, childVal, depth + 1)
                             if (out.size >= maxRows) return
                         }
@@ -204,7 +210,7 @@ object StructuredTreeParsers {
                 is JsonObject -> {
                     if (el.isNotEmpty()) {
                         paths.add(path)
-                        for ((k, v) in el.entries) walk("$path.$k", v, depth + 1)
+                        for ((k, v) in el.entries) walk(childPath(path, k), v, depth + 1)
                     }
                 }
                 is JsonArray -> {

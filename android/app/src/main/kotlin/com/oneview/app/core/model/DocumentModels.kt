@@ -10,6 +10,8 @@ enum class DocumentCategory(val label: String, val shortLabel: String) {
     EBOOK("Books", "EPUB"),
     IMAGE("Images", "IMG"),
     TEXT("Text", "TXT"),
+    AUDIO("Music", "MP3"),
+    VIDEO("Videos", "MP4"),
     ARCHIVE("Archives", "ZIP"),
     WEB("Web & Data", "WEB"),
     EMAIL("Email", "EML"),
@@ -34,9 +36,9 @@ enum class EngineId {
     ARCHIVE_ENGINE,
     EBOOK_ENGINE,
     OFFICE_ENGINE,
-    OFFICE_BOUNDARY,
-    EBOOK_BOUNDARY,
-    ARCHIVE_BOUNDARY,
+    CONVERTED_ENGINE,
+    MEDIA_ENGINE,
+    EXTRA_ENGINE,
     UNSUPPORTED
 }
 

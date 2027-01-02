@@ -37,6 +37,8 @@ fun DocumentCategory.accentColor(): Color = when (this) {
     DocumentCategory.EBOOK -> Color(0xFF8B5CF6)
     DocumentCategory.IMAGE -> Color(0xFF06B6D4)
     DocumentCategory.TEXT -> Color(0xFF64748B)
+    DocumentCategory.AUDIO -> Color(0xFFDB2777)
+    DocumentCategory.VIDEO -> Color(0xFFE11D48)
     DocumentCategory.ARCHIVE -> Color(0xFF475569)
     DocumentCategory.WEB -> Color(0xFF06B6D4)
     DocumentCategory.EMAIL -> Color(0xFF2563EB)

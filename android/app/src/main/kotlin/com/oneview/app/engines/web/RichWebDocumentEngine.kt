@@ -99,6 +99,10 @@ class RichWebDocumentSession(
     override val supportsSearch: Boolean = true
     override val supportsPassword: Boolean = false
 
+    /** True for complete HTML documents, which are shown with their own styles. */
+    val usesOwnPageStyle: Boolean =
+        kind == RichWebKind.HTML && Regex("<(html|body)", RegexOption.IGNORE_CASE).containsMatchIn(sanitizedBodyOrHtml)
+
     fun buildDisplayHtml(
         isDarkTheme: Boolean,
         fontSizePx: Int,
@@ -112,9 +116,11 @@ class RichWebDocumentSession(
             )
             RichWebKind.HTML -> {
                 // If full HTML document exists, sanitize and enforce strict offline CSP meta inside <head>
-                val lower = sanitizedBodyOrHtml.lowercase()
-                if (lower.contains("<html") || lower.contains("<body")) {
-                    val cspMeta = """<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:;">"""
+                if (usesOwnPageStyle) {
+                    val cspMeta = """<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:;">""" +
+                        // Pages without their own viewport would be laid out 980px wide with tiny text.
+                        if (Regex("""<meta\b[^>]*\bname\s*=\s*["']?viewport""", RegexOption.IGNORE_CASE).containsMatchIn(sanitizedBodyOrHtml)) ""
+                        else """<meta name="viewport" content="width=device-width, initial-scale=1.0">"""
                     val headMatch = Regex("""<head\b[^>]*>""", RegexOption.IGNORE_CASE).find(sanitizedBodyOrHtml)
                     if (headMatch != null) {
                         sanitizedBodyOrHtml.replaceRange(

@@ -34,18 +34,18 @@ class FormatRegistryTest {
     }
 
     @Test
-    fun legacyBinaryOfficeAndProprietaryArchivesRemainHonestlyLevel0() {
-        listOf("doc", "xls", "ppt", "xlsb", "odg", "odf").forEach { ext ->
+    fun legacyBinaryOfficeAndOtherArchivesResolveToTheirEngines() {
+        listOf("doc", "xls", "ppt", "xlsb", "odg").forEach { ext ->
             val fmt = FormatRegistry.findByExtension(ext)
             assertNotNull("Expected $ext to be recognized", fmt)
-            assertEquals("Expected $ext to remain Level 0", CapabilityLevel.LEVEL_0, fmt?.capabilityLevel)
-            assertEquals(EngineId.OFFICE_BOUNDARY, fmt?.engineId)
+            assertEquals("Expected $ext to be Level 1", CapabilityLevel.LEVEL_1, fmt?.capabilityLevel)
+            assertEquals(EngineId.CONVERTED_ENGINE, fmt?.engineId)
         }
         listOf("rar", "7z").forEach { ext ->
             val fmt = FormatRegistry.findByExtension(ext)
             assertNotNull("Expected $ext to be recognized", fmt)
-            assertEquals(CapabilityLevel.LEVEL_0, fmt?.capabilityLevel)
-            assertEquals(EngineId.ARCHIVE_BOUNDARY, fmt?.engineId)
+            assertEquals(CapabilityLevel.LEVEL_2, fmt?.capabilityLevel)
+            assertEquals(EngineId.ARCHIVE_ENGINE, fmt?.engineId)
         }
     }
 

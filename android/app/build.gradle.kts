@@ -16,6 +16,9 @@ android {
         versionCode = 3
         versionName = "0.3.0"
 
+        // Optional: "-Pabi=arm64-v8a" builds for one processor type only, which makes a much smaller APK.
+        (project.findProperty("abi") as String?)?.let { ndk.abiFilters += it }
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         vectorDrawables {
@@ -46,7 +49,7 @@ android {
 
     packaging {
         resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "/META-INF/{AL2.0,LGPL2.1,LICENSE*,NOTICE*,DEPENDENCIES}"
         }
     }
 }
@@ -81,6 +84,20 @@ dependencies {
 
     // Local image decoding only — no network module added (offline-first).
     implementation(libs.coil.compose)
+
+    // 7-Zip, BZIP2 and XZ archives (pure Java, no permissions).
+    implementation(libs.commons.compress)
+    implementation(libs.xz)
+    // Zstandard archives. The Android build of this library is published as an AAR.
+    implementation("${libs.zstd.jni.get()}@aar")
+
+    // Plays the audio and video formats Android has no decoder for (WMV, FLV, RealMedia, ...).
+    implementation(libs.libvlc)
+
+    // JPEG XL pictures, Access databases and Outlook data files
+    implementation(libs.jxl.coder)
+    implementation(libs.jackcess)
+    implementation(libs.libpst)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

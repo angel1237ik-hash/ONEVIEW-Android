@@ -288,7 +288,7 @@ fun ArchiveBrowserView(
                 }
                 IconButton(
                     onClick = { sortBySize = !sortBySize },
-                    modifier = Modifier.size(34.dp)
+                    modifier = Modifier.size(42.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.SortByAlpha,

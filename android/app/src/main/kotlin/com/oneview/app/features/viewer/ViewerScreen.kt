@@ -2,6 +2,7 @@ package com.oneview.app.features.viewer
 
 import android.net.Uri
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -97,6 +99,7 @@ import com.oneview.app.core.routing.RoutedDocument
 import com.oneview.app.engines.archive.ArchiveDocumentSession
 import com.oneview.app.engines.epub.EpubDocumentSession
 import com.oneview.app.engines.image.ImageDocumentSession
+import com.oneview.app.engines.media.MediaDocumentSession
 import com.oneview.app.engines.office.OfficeDocumentSession
 import com.oneview.app.engines.office.ParsedOfficeDocument
 import com.oneview.app.engines.pdf.PdfDocumentSession
@@ -109,6 +112,7 @@ import com.oneview.app.features.viewer.viewers.DocumentDetailsDialog
 import com.oneview.app.features.viewer.viewers.EbookViewer
 import com.oneview.app.features.viewer.viewers.EpubTocDialog
 import com.oneview.app.features.viewer.viewers.JsonTreeViewer
+import com.oneview.app.features.viewer.viewers.MediaViewer
 import com.oneview.app.features.viewer.viewers.OfficeRichDocumentViewer
 import com.oneview.app.features.viewer.viewers.PageJumpDialog
 import com.oneview.app.features.viewer.viewers.PdfContinuousViewer
@@ -181,6 +185,9 @@ fun ViewerScreen(
     var pdfThumbsOpen by remember(uri) { mutableStateOf(false) }
     var slideThumbsOpen by remember(uri) { mutableStateOf(false) }
 
+    // Back leaves full screen first; only the next Back closes the file.
+    BackHandler(enabled = immersive) { immersive = false }
+
     LaunchedEffect(uri, passwordAttemptNonce) {
         loadState = LoadResult.Loading
         imageLoadError = false
@@ -198,7 +205,7 @@ fun ViewerScreen(
                 currentPage = (previous?.lastPageIndex ?: 0)
                     .coerceIn(0, (routed.session.pageCount - 1).coerceAtLeast(0))
                 scale = (previous?.lastZoom ?: 1f).coerceIn(1f, 3.5f)
-                comicMode = routed.metadata.extension.equals("cbz", ignoreCase = true)
+                comicMode = routed.metadata.extension.lowercase() in setOf("cbz", "cb7", "cbt")
                 app.database.recentDocumentDao().upsert(
                     RecentDocumentEntity(
                         uriString = uri.toString(),
@@ -316,41 +323,50 @@ fun ViewerScreen(
         },
         bottomBar = {
             if (!immersive) {
-                ViewerBottomBar(
-                    session = activeSession,
-                    currentPage = currentPage,
-                    onPageChange = { currentPage = it },
-                    fitToWidth = fitToWidth,
-                    onToggleFitToWidth = {
-                        fitToWidth = !fitToWidth
-                        scale = 1f; offsetX = 0f; offsetY = 0f
-                    },
-                    onOpenPdfThumbs = { pdfThumbsOpen = true },
-                    onOpenSlideThumbs = { slideThumbsOpen = true },
-                    onOpenPageJump = { pageJumpOpen = true },
-                    onOpenEpubToc = { epubTocOpen = true },
-                    onOpenSpeakerNotes = { speakerNotesOpen = true },
-                    epubOptionsOpen = epubOptionsOpen,
-                    onEpubOptionsChange = { epubOptionsOpen = it },
-                    searchOpen = searchOpen,
-                    onToggleSearch = { searchOpen = !searchOpen },
-                    showRawSource = showRawSource,
-                    onToggleRawSource = { showRawSource = !showRawSource },
-                    showCsvAsTable = showCsvAsTable,
-                    onToggleCsvAsTable = { showCsvAsTable = !showCsvAsTable },
-                    showLineNumbers = showLineNumbers,
-                    onToggleLineNumbers = { showLineNumbers = !showLineNumbers },
-                    comicMode = comicMode,
-                    onToggleComicMode = { comicMode = !comicMode },
-                    wordWrap = wordWrap,
-                    onToggleWordWrap = { wordWrap = !wordWrap },
-                    textSizeSp = textSizeSp,
-                    onChangeTextSize = { textSizeSp = it },
-                    onRotateImage = { rotation = (rotation + 90f) % 360f },
-                    onResetImageTransform = {
-                        scale = 1f; offsetX = 0f; offsetY = 0f; rotation = 0f
+                // Edge-to-edge: keep the controls above the system navigation buttons.
+                Surface(color = MaterialTheme.colorScheme.surface) {
+                    Box(modifier = Modifier.navigationBarsPadding()) {
+                        ViewerBottomBar(
+                            session = activeSession,
+                            currentPage = currentPage,
+                            onPageChange = { currentPage = it },
+                            fitToWidth = fitToWidth,
+                            onToggleFitToWidth = {
+                                fitToWidth = !fitToWidth
+                                scale = 1f; offsetX = 0f; offsetY = 0f
+                            },
+                            onOpenPdfThumbs = { pdfThumbsOpen = true },
+                            onOpenSlideThumbs = { slideThumbsOpen = true },
+                            onOpenPageJump = { pageJumpOpen = true },
+                            onOpenEpubToc = { epubTocOpen = true },
+                            onOpenSpeakerNotes = { speakerNotesOpen = true },
+                            epubOptionsOpen = epubOptionsOpen,
+                            onEpubOptionsChange = { epubOptionsOpen = it },
+                            searchOpen = searchOpen,
+                            onToggleSearch = {
+                                searchOpen = !searchOpen
+                                // A hidden search box must not keep filtering the content.
+                                if (!searchOpen) searchQuery = ""
+                            },
+                            showRawSource = showRawSource,
+                            onToggleRawSource = { showRawSource = !showRawSource },
+                            showCsvAsTable = showCsvAsTable,
+                            onToggleCsvAsTable = { showCsvAsTable = !showCsvAsTable },
+                            showLineNumbers = showLineNumbers,
+                            onToggleLineNumbers = { showLineNumbers = !showLineNumbers },
+                            comicMode = comicMode,
+                            onToggleComicMode = { comicMode = !comicMode },
+                            wordWrap = wordWrap,
+                            onToggleWordWrap = { wordWrap = !wordWrap },
+                            textSizeSp = textSizeSp,
+                            onChangeTextSize = { textSizeSp = it },
+                            onRotateImage = { rotation = (rotation + 90f) % 360f },
+                            onResetImageTransform = {
+                                scale = 1f; offsetX = 0f; offsetY = 0f; rotation = 0f
+                            }
+                        )
                     }
-                )
+                }
             }
         }
     ) { padding ->
@@ -549,6 +565,14 @@ fun ViewerScreen(
                             showSearch = searchOpen && !immersive
                         )
                     }
+                    is MediaDocumentSession -> {
+                        MediaViewer(
+                            session = session,
+                            showControls = !immersive,
+                            onOpenWithAnotherApp = { onOpenWithAnotherApp(uri, mimeForExternal) }
+                        )
+                    }
+                    is com.oneview.app.engines.extra.MeshDocumentSession -> com.oneview.app.features.viewer.viewers.MeshViewer(session, showControls = !immersive)
                     is ImageDocumentSession -> {
                         if (imageLoadError) {
                             OneViewErrorState(
@@ -561,7 +585,7 @@ fun ViewerScreen(
                             )
                         } else {
                             AsyncImage(
-                                model = session.uri,
+                                model = session.decoded ?: session.uri,
                                 contentDescription = session.metadata.displayName,
                                 contentScale = ContentScale.Fit,
                                 onError = { imageLoadError = true },

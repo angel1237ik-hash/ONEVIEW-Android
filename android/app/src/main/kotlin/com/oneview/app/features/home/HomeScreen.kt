@@ -8,21 +8,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.FileOpen
-import androidx.compose.material.icons.outlined.FolderZip
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.MenuBook
-import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material.icons.outlined.PictureAsPdf
-import androidx.compose.material.icons.outlined.Slideshow
-import androidx.compose.material.icons.outlined.TableChart
-import androidx.compose.material.icons.outlined.TextSnippet
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,7 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.oneview.app.core.database.RecentDocumentEntity
 import com.oneview.app.core.designsystem.LocalOneViewColors
@@ -42,25 +31,23 @@ import com.oneview.app.core.designsystem.OneViewFileRow
 import com.oneview.app.core.designsystem.OneViewSearchBar
 import com.oneview.app.core.designsystem.OneViewSectionHeader
 import com.oneview.app.core.designsystem.accentColor
+import com.oneview.app.core.designsystem.icon
 import com.oneview.app.core.model.DocumentCategory
 import java.text.DecimalFormat
 
-private data class HomeCategoryTile(
-    val label: String,
-    val category: DocumentCategory?,
-    val icon: ImageVector
-)
-
 private val HOME_CATEGORIES = listOf(
-    HomeCategoryTile("PDF", DocumentCategory.PDF, Icons.Outlined.PictureAsPdf),
-    HomeCategoryTile("Docs", DocumentCategory.WORD, Icons.Outlined.Description),
-    HomeCategoryTile("Sheets", DocumentCategory.SPREADSHEET, Icons.Outlined.TableChart),
-    HomeCategoryTile("Slides", DocumentCategory.PRESENTATION, Icons.Outlined.Slideshow),
-    HomeCategoryTile("Books", DocumentCategory.EBOOK, Icons.Outlined.MenuBook),
-    HomeCategoryTile("Images", DocumentCategory.IMAGE, Icons.Outlined.Image),
-    HomeCategoryTile("Text", DocumentCategory.TEXT, Icons.Outlined.TextSnippet),
-    HomeCategoryTile("Archives", DocumentCategory.ARCHIVE, Icons.Outlined.FolderZip),
-    HomeCategoryTile("More", null, Icons.Outlined.MoreHoriz)
+    "PDF" to DocumentCategory.PDF,
+    "Docs" to DocumentCategory.WORD,
+    "Sheets" to DocumentCategory.SPREADSHEET,
+    "Slides" to DocumentCategory.PRESENTATION,
+    "Books" to DocumentCategory.EBOOK,
+    "Images" to DocumentCategory.IMAGE,
+    "Music" to DocumentCategory.AUDIO,
+    "Videos" to DocumentCategory.VIDEO,
+    "Text" to DocumentCategory.TEXT,
+    "Archives" to DocumentCategory.ARCHIVE,
+    "Web" to DocumentCategory.WEB,
+    "Email" to DocumentCategory.EMAIL
 )
 
 @Composable
@@ -128,31 +115,19 @@ fun HomeScreen(
         item {
             OneViewSectionHeader(title = "Categories")
             Spacer(Modifier.height(8.dp))
-            if (isCompact) {
-                // Sleek horizontally scrollable categories for one-handed phone use
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(HOME_CATEGORIES) { tile ->
-                        val tint = tile.category?.accentColor() ?: extra.secondaryText
-                        OneViewCategoryCard(
-                            label = tile.label,
-                            icon = tile.icon,
-                            tint = tint,
-                            onClick = { onSelectCategory(tile.category) },
-                            modifier = Modifier.width(78.dp)
-                        )
-                    }
-                }
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    HOME_CATEGORIES.take(8).forEach { tile ->
-                        val tint = tile.category?.accentColor() ?: extra.secondaryText
-                        OneViewCategoryCard(
-                            label = tile.label,
-                            icon = tile.icon,
-                            tint = tint,
-                            onClick = { onSelectCategory(tile.category) },
-                            modifier = Modifier.weight(1f)
-                        )
+            // A grid, so every category is visible without scrolling sideways.
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                HOME_CATEGORIES.chunked(if (isCompact) 4 else 6).forEach { rowTiles ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        rowTiles.forEach { (label, category) ->
+                            OneViewCategoryCard(
+                                label = label,
+                                icon = category.icon(),
+                                tint = category.accentColor(),
+                                onClick = { onSelectCategory(category) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
             }
@@ -171,7 +146,7 @@ fun HomeScreen(
                 OneViewEmptyState(
                     title = if (query.isBlank()) "No recent documents" else "No matches found",
                     description = if (query.isBlank()) {
-                        "Open a PDF, text note, or image, or tap a document from another app."
+                        "Open any document, picture, song or video, or tap a file in another app."
                     } else {
                         "Try another file name or open a file from your device."
                     },

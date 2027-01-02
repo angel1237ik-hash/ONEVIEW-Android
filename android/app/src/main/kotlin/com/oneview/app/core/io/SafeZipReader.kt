@@ -66,7 +66,8 @@ object SafeZipReader {
         val cleanHref = relativeHref.substringBefore('#').substringBefore('?').replace('\\', '/')
         if (cleanHref.isBlank()) return ""
         val decoded = runCatching {
-            java.net.URLDecoder.decode(cleanHref, Charsets.UTF_8.name())
+            // URLDecoder is for form data and would turn a literal '+' into a space.
+            java.net.URLDecoder.decode(cleanHref.replace("+", "%2B"), Charsets.UTF_8.name())
         }.getOrDefault(cleanHref)
 
         if (decoded.contains('\u0000') || decoded.contains(':')) {
@@ -151,6 +152,8 @@ object SafeZipReader {
                 val trimmed = safeName.trimEnd('/')
                 val displayName = trimmed.substringAfterLast('/')
                 val dir = trimmed.substringBeforeLast('/', missingDelimiterValue = "")
+                // Streamed ZIPs store sizes after the data, so they are only known once the entry is read.
+                zis.closeEntry()
                 val size = entry.size.coerceAtLeast(0L)
                 totalUncompressed += size
                 entries.add(
@@ -163,7 +166,6 @@ object SafeZipReader {
                         uncompressedSize = size
                     )
                 )
-                zis.closeEntry()
             }
         }
 
@@ -233,13 +235,19 @@ object SafeZipReader {
 
     /**
      * Reads selected entries from an InputStream in a single pass.
+     *
+     * Entries matching [optional] (e.g. pictures) are left out when they exceed
+     * [maxOptionalEntryBytes] or would use more than three quarters of the total budget,
+     * instead of making the whole document fail to open.
      */
     fun readZipEntriesFromStream(
         input: InputStream,
         filter: (String) -> Boolean,
         maxEntryBytes: Long = DEFAULT_MAX_ENTRY_BYTES,
         maxTotalBytes: Long = DEFAULT_MAX_TOTAL_BYTES,
-        maxEntries: Int = DEFAULT_MAX_ENTRIES
+        maxEntries: Int = DEFAULT_MAX_ENTRIES,
+        optional: (String) -> Boolean = { false },
+        maxOptionalEntryBytes: Long = maxEntryBytes
     ): Map<String, ByteArray> {
         val result = LinkedHashMap<String, ByteArray>()
         var totalBytes = 0L
@@ -251,12 +259,21 @@ object SafeZipReader {
                 if (count > maxEntries) break
                 val safeName = sanitizeEntryPath(entry.name)
                 if (!entry.isDirectory && safeName.isNotEmpty() && filter(safeName)) {
-                    val remaining = (maxTotalBytes - totalBytes).coerceAtLeast(0L)
-                    val cap = minOf(maxEntryBytes, remaining)
+                    val isOptional = optional(safeName)
+                    val budget = if (isOptional) maxTotalBytes / 4 * 3 else maxTotalBytes
+                    val remaining = (budget - totalBytes).coerceAtLeast(0L)
+                    val cap = minOf(if (isOptional) maxOptionalEntryBytes else maxEntryBytes, remaining)
                     if (cap > 0L) {
-                        val bytes = readBounded(zis, cap)
-                        totalBytes += bytes.size
-                        result[safeName] = bytes
+                        val bytes = try {
+                            readBounded(zis, cap)
+                        } catch (limit: ArchiveLimitException) {
+                            if (!isOptional) throw limit
+                            null
+                        }
+                        if (bytes != null) {
+                            totalBytes += bytes.size
+                            result[safeName] = bytes
+                        }
                     }
                 }
                 zis.closeEntry()
@@ -452,6 +469,8 @@ object SafeZipReader {
         if (mb < 1024.0) return String.format(java.util.Locale.US, "%.2f MB", mb)
         return String.format(java.util.Locale.US, "%.2f GB", mb / 1024.0)
     }
+
+    fun isImagePath(path: String): Boolean = guessMimeFromPath(path).startsWith("image/")
 
     fun guessMimeFromPath(path: String): String {
         return when (path.substringAfterLast('.', "").lowercase()) {

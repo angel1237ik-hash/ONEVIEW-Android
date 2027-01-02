@@ -54,7 +54,7 @@ class SignatureSnifferTest {
         assertEquals("text/html", SignatureSniffer.sniff(html)?.mimeType)
 
         assertEquals(EngineId.ARCHIVE_ENGINE, SignatureSniffer.resolveFormat("tgz", null, SignatureSniffer.sniff(gz))?.engineId)
-        assertEquals(EngineId.ARCHIVE_BOUNDARY, SignatureSniffer.resolveFormat("rar", null, SignatureSniffer.sniff(rar))?.engineId)
+        assertEquals(EngineId.ARCHIVE_ENGINE, SignatureSniffer.resolveFormat("rar", null, SignatureSniffer.sniff(rar))?.engineId)
         assertEquals(EngineId.HTML_SVG_ENGINE, SignatureSniffer.resolveFormat("txt", null, SignatureSniffer.sniff(svg))?.engineId)
         assertEquals(EngineId.HTML_SVG_ENGINE, SignatureSniffer.resolveFormat("bin", null, SignatureSniffer.sniff(html))?.engineId)
     }
@@ -88,8 +88,8 @@ class SignatureSnifferTest {
         assertEquals("application/x-ole-storage", sniffed?.mimeType)
 
         val doc = SignatureSniffer.resolveFormat("doc", "application/octet-stream", sniffed)
-        assertEquals(EngineId.OFFICE_BOUNDARY, doc?.engineId)
-        assertEquals(CapabilityLevel.LEVEL_0, doc?.capabilityLevel)
+        assertEquals(EngineId.CONVERTED_ENGINE, doc?.engineId)
+        assertEquals(CapabilityLevel.LEVEL_1, doc?.capabilityLevel)
     }
 
     @Test

@@ -13,11 +13,9 @@ import com.oneview.app.engines.structured.ParsedTableData
 import com.oneview.app.engines.structured.StructuredParsers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.BufferedInputStream
-import java.io.BufferedReader
+import java.io.ByteArrayOutputStream
 import java.io.FileNotFoundException
 import java.io.InputStream
-import java.io.InputStreamReader
 import java.nio.charset.Charset
 
 data class DecodedText(
@@ -27,17 +25,30 @@ data class DecodedText(
 )
 
 /**
- * Pure JVM-testable text decoder with BOM detection (UTF-8, UTF-16 LE/BE)
- * and bounded memory truncation.
+ * Pure JVM-testable text decoder with BOM detection (UTF-8, UTF-16 LE/BE), a Windows-1252
+ * fallback for legacy files that are not valid UTF-8, and bounded memory truncation.
  */
 object TextStreamDecoder {
 
     fun decode(input: InputStream, maxChars: Int = 512_000): DecodedText {
-        val buffered = BufferedInputStream(input, 16 * 1024)
-        buffered.mark(4)
-        val bom = ByteArray(4)
-        val bomRead = buffered.read(bom)
-        buffered.reset()
+        // A character needs at most 4 bytes in every supported charset.
+        val maxBytes = maxChars.toLong() * 4L + 4L
+        val collected = ByteArrayOutputStream()
+        val chunk = ByteArray(16 * 1024)
+        var moreBytesAvailable = false
+        while (true) {
+            val read = input.read(chunk)
+            if (read <= 0) break
+            val room = (maxBytes - collected.size()).toInt()
+            if (read > room) {
+                collected.write(chunk, 0, room)
+                moreBytesAvailable = true
+                break
+            }
+            collected.write(chunk, 0, read)
+        }
+        val bom = collected.toByteArray()
+        val bomRead = bom.size
 
         var charset: Charset = Charsets.UTF_8
         var skipBytes = 0
@@ -52,47 +63,55 @@ object TextStreamDecoder {
         } else if (bomRead >= 2 && bom[0] == 0xFE.toByte() && bom[1] == 0xFF.toByte()) {
             charset = Charsets.UTF_16BE
             skipBytes = 2
+        } else if (isLegacySingleByteText(bom)) {
+            charset = runCatching { Charset.forName("windows-1252") }.getOrDefault(Charsets.ISO_8859_1)
         }
 
-        if (skipBytes > 0) {
-            var remainingSkip = skipBytes.toLong()
-            while (remainingSkip > 0) {
-                val skipped = buffered.skip(remainingSkip)
-                if (skipped <= 0) {
-                    if (buffered.read() == -1) break
-                    remainingSkip--
-                } else {
-                    remainingSkip -= skipped
-                }
-            }
-        }
-
-        val sb = StringBuilder()
-        var truncated = false
-        BufferedReader(InputStreamReader(buffered, charset)).use { reader ->
-            val buf = CharArray(8192)
-            while (true) {
-                val read = reader.read(buf)
-                if (read <= 0) break
-                val remaining = maxChars - sb.length
-                if (remaining <= 0) {
-                    truncated = true
-                    break
-                }
-                if (read > remaining) {
-                    sb.append(buf, 0, remaining)
-                    truncated = true
-                    break
-                }
-                sb.append(buf, 0, read)
-            }
-        }
-
+        val text = String(bom, skipBytes, bom.size - skipBytes, charset)
         return DecodedText(
-            text = sb.toString(),
-            isTruncated = truncated,
+            text = if (text.length > maxChars) text.substring(0, maxChars) else text,
+            isTruncated = moreBytesAvailable || text.length > maxChars,
             charsetName = charset.name()
         )
+    }
+
+    /**
+     * True when the bytes contain more broken than valid multi-byte UTF-8 sequences. A few
+     * damaged bytes inside real UTF-8 text therefore do not switch the whole file over.
+     */
+    private fun isLegacySingleByteText(bytes: ByteArray): Boolean {
+        var valid = 0
+        var broken = 0
+        var i = 0
+        while (i < bytes.size) {
+            val lead = bytes[i].toInt() and 0xFF
+            if (lead < 0x80) {
+                i++
+                continue
+            }
+            val length = when (lead) {
+                in 0xC2..0xDF -> 2
+                in 0xE0..0xEF -> 3
+                in 0xF0..0xF4 -> 4
+                else -> 0
+            }
+            val end = i + length
+            val available = minOf(end, bytes.size)
+            val continues = length > 0 && (i + 1 until available).all { (bytes[it].toInt() and 0xC0) == 0x80 }
+            when {
+                continues && end <= bytes.size -> {
+                    valid++
+                    i = end
+                }
+                // A sequence cut off by the size limit says nothing either way.
+                continues && available - i > 1 -> i = available
+                else -> {
+                    broken++
+                    i++
+                }
+            }
+        }
+        return broken > valid
     }
 }
 
